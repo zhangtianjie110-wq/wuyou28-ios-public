@@ -1,0 +1,147 @@
+name: Verify independent SwiftUI candidate
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Related test scope
+        type: choice
+        options: [all, ui]
+        default: all
+      archive:
+        description: Archive the same candidate after successful complete acceptance
+        type: boolean
+        default: false
+      acceptance_run:
+        description: Successful complete acceptance run for this exact commit
+        type: string
+        default: ''
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-test:
+    if: ${{ !inputs.archive }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate native project
+        run: brew install xcodegen && xcodegen generate
+      - name: Select available iPhone
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, os
+          devices=json.loads(subprocess.check_output(['xcrun','simctl','list','devices','available','-j']))['devices']
+          candidates=[d for r,rows in devices.items() if '.iOS-' in r for d in rows if d['name'].startswith('iPhone')]
+          assert candidates, 'No iPhone simulator'
+          with open(os.environ['GITHUB_ENV'],'a') as f: f.write('SIMULATOR_ID='+candidates[0]['udid']+'\n')
+          PY
+      - name: Compile and test native app with isolated data
+        env:
+          NATIVE_TEST_SUITE: ${{ inputs.suite }}
+        run: |
+          SCOPE=()
+          if [ "$NATIVE_TEST_SUITE" = "ui" ]; then SCOPE=(-only-testing:Wuyou28UITests); fi
+          xcodebuild test -project Wuyou28.xcodeproj -scheme Wuyou28 \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+            -resultBundlePath build/NativeTests.xcresult \
+            -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO "${SCOPE[@]}"
+      - name: Export native UI attachments
+        if: always()
+        run: |
+          if [ -d build/NativeTests.xcresult ]; then
+            xcrun xcresulttool export attachments --path build/NativeTests.xcresult --output-path build/screenshots
+          fi
+      - name: Record successful acceptance
+        if: success()
+        env:
+          NATIVE_TEST_SUITE: ${{ inputs.suite }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          Path('build/native-acceptance.json').write_text(json.dumps(dict(commit=os.environ['GITHUB_SHA'],suite=os.environ['NATIVE_TEST_SUITE'],isolated=True,real_iphone=False),indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: native-acceptance-${{ inputs.suite }}
+          path: build/native-acceptance.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-UI-screenshots
+          path: build/screenshots
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-test-results
+          path: build/NativeTests.xcresult
+          if-no-files-found: ignore
+  native-archive:
+    if: ${{ inputs.archive }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require successful complete acceptance of this exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTANCE_RUN: ${{ inputs.acceptance_run }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          run=os.environ['ACCEPTANCE_RUN']
+          assert run.isdigit(), 'A successful complete acceptance run is required'
+          root='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']
+          def get(path):
+              req=urllib.request.Request(root+path,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json'})
+              with urllib.request.urlopen(req,timeout=30) as r:return json.load(r)
+          result=get('/actions/runs/'+run)
+          assert result['conclusion']=='success' and result['head_sha']==os.environ['GITHUB_SHA'], 'Acceptance/source mismatch'
+          artifacts=get('/actions/runs/'+run+'/artifacts')['artifacts']
+          assert any(a['name']=='native-acceptance-all' and not a['expired'] for a in artifacts), 'Complete acceptance receipt is missing'
+          print('Verified exact-source complete simulator acceptance; no live website fingerprint is substituted for native source')
+          PY
+      - name: Generate native project
+        run: brew install xcodegen && xcodegen generate
+      - name: Archive independent native Release
+        run: |
+          xcodebuild archive -project Wuyou28.xcodeproj -scheme Wuyou28 \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath build/Wuyou28.xcarchive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      - name: Inspect native payload and package for signing
+        env:
+          ACCEPTANCE_RUN: ${{ inputs.acceptance_run }}
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib,json,os,plistlib,subprocess
+          app=Path('build/Wuyou28.xcarchive/Products/Applications/Wuyou28.app')
+          info=plistlib.loads((app/'Info.plist').read_bytes())
+          assert info['CFBundleIdentifier']=='com.wuyou28.native'
+          assert info['CFBundleShortVersionString']=='2.0.1' and info['CFBundleVersion']=='2', repr((info.get('CFBundleShortVersionString'),info.get('CFBundleVersion')))
+          assert not any(p.suffix in ('.html','.js','.css','.db','.sqlite3') or p.name=='native-responses.json' for p in app.rglob('*'))
+          binary=app/info['CFBundleExecutable']
+          linked=subprocess.check_output(['otool','-L',str(binary)],text=True)
+          assert 'WebKit' not in linked
+          source={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(Path('Sources').glob('*.swift'))}
+          provenance=dict(commit=os.environ['GITHUB_SHA'],acceptance_run=os.environ['ACCEPTANCE_RUN'],version='2.0.1',build='2',bundle_id='com.wuyou28.native',renderer='SwiftUI/UIKit/Swift Charts',api_origin='https://wuyoujnd28.com',website_document_loaded=False,debug_fixtures_in_release=False,source_files=source,real_iphone_tested=False,device_install_smoke=False)
+          Path('build/native-release-provenance.json').write_text(json.dumps(provenance,indent=2))
+          print('PASS: independent native arm64 payload; no website or Debug fixture payload')
+          PY
+          mkdir -p build/package/Payload
+          ditto build/Wuyou28.xcarchive/Products/Applications/Wuyou28.app build/package/Payload/Wuyou28.app
+          cd build/package
+          /usr/bin/zip -qry ../Wuyou28-Native-2.0.1-2-unsigned.ipa Payload
+          cd ..
+          shasum -a 256 Wuyou28-Native-2.0.1-2-unsigned.ipa > Wuyou28-Native-2.0.1-2-unsigned.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-independent-IPA
+          path: |
+            build/Wuyou28-Native-2.0.1-2-unsigned.ipa
+            build/Wuyou28-Native-2.0.1-2-unsigned.ipa.sha256
+            build/native-release-provenance.json
+          retention-days: 14
