@@ -8,10 +8,10 @@ struct SheetLayer: View {
             Color.black.opacity(0.22).ignoresSafeArea().onTapGesture { model.close() }
             switch sheet {
             case .period:
-                CounterPanel(title: "显示期数", unit: "期", value: $model.period, done: model.close)
+                CounterPanel(title: "显示期数", unit: "期", options: [10, 20, 50, 100], slots: 5, value: $model.period, done: model.close)
                     .padding(.horizontal, 36).transition(.scale(scale: 0.9).combined(with: .opacity))
             case .count:
-                CounterPanel(title: "显示次数", unit: "次", value: $model.count, done: model.close)
+                CounterPanel(title: "显示次数", unit: "次", options: [100, 200, 500, 1000, 0], slots: 5, value: $model.count, done: model.close)
                     .padding(.horizontal, 36).transition(.scale(scale: 0.9).combined(with: .opacity))
             default:
                 VStack {
@@ -27,7 +27,7 @@ struct SheetLayer: View {
     @ViewBuilder private var bottom: some View {
         switch sheet {
         case .keypad: Keypad(draft: model.picked, current: min(model.slot, model.segment - 1), close: model.close)
-        case .filter: FilterPanel(draft: model.filter ?? CondFilter())
+        case .filter: FilterPanel(draft: model.filter ?? CondFilter())      // 打开时恢复上次确认的设置
         case .edit: EditPanel(name: model.nickname)
         case .remind: RemindPanel()
         case .password: PasswordPanel()
@@ -45,9 +45,18 @@ struct BottomPanel<Content: View>: View {
     @EnvironmentObject private var model: Model
     var title: String?
     @ViewBuilder var content: () -> Content
+    @State private var pull: CGFloat = 0
     var body: some View {
         VStack(spacing: 14) {
+            // 按住小横条往下拖可以关闭（不保存改动）
             Capsule().fill(Theme.muted.opacity(0.4)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
+                .gesture(DragGesture(coordinateSpace: .global)
+                    .onChanged { pull = max(0, $0.translation.height) }
+                    .onEnded { v in
+                        if v.translation.height > 90 { model.close() }
+                        else { withAnimation(.spring(duration: 0.25)) { pull = 0 } }
+                    })
             if let title {
                 HStack {
                     Text(title).font(.system(size: 19, weight: .bold))
@@ -61,34 +70,42 @@ struct BottomPanel<Content: View>: View {
         }
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
         .glassEffect(.regular.tint(Theme.bg.opacity(0.75)), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+        .offset(y: pull)
     }
 }
 
 struct CounterPanel: View {
     let title: String
     let unit: String
+    let options: [Int]                  // 0 = 全部
+    let slots: CGFloat
     @Binding var value: Int
     let done: () -> Void
     var body: some View {
         VStack(spacing: 14) {
             Text(title).font(.system(size: 12)).foregroundStyle(Theme.muted)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(value)").font(.system(size: 66, weight: .heavy)).monospacedDigit().contentTransition(.numericText())
-                Text(unit).font(.system(size: 17, weight: .bold))
+                Text(value == 0 ? "全部" : "\(value)").font(.system(size: 66, weight: .heavy)).monospacedDigit().contentTransition(.numericText())
+                if value != 0 { Text(unit).font(.system(size: 17, weight: .bold)) }
             }.foregroundStyle(Theme.blue)
-            HStack(spacing: 7) {
-                ForEach([10, 30, 50, 100, 200], id: \.self) { n in
-                    Button {
-                        withAnimation { value = n }
-                        UISelectionFeedbackGenerator().selectionChanged()
-                    } label: {
-                        Text("\(n)").font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(value == n ? Color.white : Theme.ink)
-                            .frame(maxWidth: .infinity).frame(height: 44)
-                            .background { if value == n { Capsule().fill(Theme.blueFill) } else { Capsule().fill(Theme.white.opacity(0.7)) } }
-                    }.buttonStyle(PressStyle())
+            GeometryReader { geo in
+                let width = (geo.size.width - 6 * (slots - 1)) / slots
+                HStack(spacing: 6) {
+                    ForEach(options, id: \.self) { n in
+                        Button {
+                            withAnimation { value = n }
+                            UISelectionFeedbackGenerator().selectionChanged()
+                        } label: {
+                            Text(n == 0 ? "全部" : "\(n)").font(.system(size: 14, weight: .bold))
+                                .foregroundStyle(value == n ? Color.white : Theme.ink)
+                                .frame(width: width, height: 44)
+                                .background { if value == n { Capsule().fill(Theme.blueFill) } else { Capsule().fill(Theme.white.opacity(0.7)) } }
+                        }.buttonStyle(PressStyle())
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
+            .frame(height: 44)
             BigButton(title: "完成", height: 48, action: done).padding(.top, 6)
         }
         .padding(16).padding(.top, 8)

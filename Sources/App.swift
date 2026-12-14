@@ -21,11 +21,11 @@ struct RootView: View {
             } else {
                 switch model.screen {
                 case .tabs: tabs
-                case .me: MeView().transition(.move(edge: .trailing))
-                case .favs: FavoritesView().transition(.move(edge: .trailing))
-                case .about: AboutView().transition(.move(edge: .trailing))
-                case .feedback: FeedbackView().transition(.move(edge: .trailing))
-                case .messages: MessagesView().transition(.move(edge: .trailing))
+                case .me: MeView().swipeBack { model.go(tab: .home) }.transition(.move(edge: .trailing))
+                case .favs: FavoritesView().swipeBack { model.go(.me) }.transition(.move(edge: .trailing))
+                case .about: AboutView().swipeBack { model.go(.me) }.transition(.move(edge: .trailing))
+                case .feedback: FeedbackView().swipeBack { model.go(.me) }.transition(.move(edge: .trailing))
+                case .messages: MessagesView().swipeBack { model.go(tab: .home) }.transition(.move(edge: .trailing))
                 }
             }
             if let sheet = model.sheet { SheetLayer(sheet: sheet) }
@@ -43,7 +43,7 @@ struct RootView: View {
     /// 系统自带的液态玻璃底栏：按住可左右拖动切换
     private var tabs: some View {
         TabView(selection: Binding(get: { model.tab }, set: {
-            if $0 == .cond && model.tab == .cond { model.condFirst = nil }   // 再点一次回到条件首页
+            if $0 == .cond && model.tab == .cond { model.condAll = false }   // 再点一次回到条件首页
             model.tab = $0; model.sheet = nil
         })) {
             ForEach(Tab.allCases, id: \.self) { tab in

@@ -67,11 +67,21 @@ struct Message: Codable, Identifiable {
     var unread = true
 }
 
-struct CondFilter: Equatable {
-    var field = 0              // 当前遗漏 平均遗漏 出现次数 实际赔率
-    var low = 0
-    var high = -1              // -1 = 不限
-    var query = ""
+/// 条件筛选：当前倍数、上次倍数、实际赔率、出现占比（四项同时生效）
+struct CondFilter: Codable, Equatable {
+    var tab = 0                 // 面板里打开的是哪一项
+    var curLo = 0.0
+    var curHi: Double?          // nil = 不限
+    var lastLo = 0.0
+    var lastHi: Double?
+    var oddLo = 1000.0
+    var oddHi: Double?
+    var shareK = 2.5            // 统计倍数
+    var shareP: Double?         // 最低占比（%）
+
+    var isOn: Bool {
+        curLo != 0 || curHi != nil || lastLo != 0 || lastHi != nil || oddLo != 1000 || oddHi != nil || shareP != nil
+    }
 }
 
 enum Sheet: Equatable { case period, count, keypad, filter, edit, remind, password, logout, simNew, simEdit, calendar }
@@ -110,8 +120,8 @@ final class Model: ObservableObject {
     @Published var flashing: [Int]?
     @Published var rolling: Draw?
     @Published var landed: Int?
-    @Published var period = 30
-    @Published var count = 50
+    @Published var period: Int = load("period", 20) { didSet { save("period", period) } }
+    @Published var count: Int = load("count", 100) { didSet { save("count", count) } }   // 0 = 全部
 
     @Published var segment = 3
     @Published var numbers = [7, 7, 7]
@@ -119,14 +129,16 @@ final class Model: ObservableObject {
     @Published var starred: [String] = load("starred2", []) { didSet { save("starred2", starred) } }
 
     @Published var missTab = 0
-    @Published var missIndex = 18
-    @Published var missSorted = false
-    @Published var condTab = 0
-    @Published var condCode = "0315"
-    @Published var filter: CondFilter?
-    @Published var condGroup: Int?          // 条件页当前选中的首号
-    @Published var condFirst: Int?          // 不为空时显示该首号的子页面
-    var condCache: (key: String, groups: [CondGroup])?
+    @Published var missSel: Int?            // nil = 倍数最高的那个
+    @Published var condHomeKind = 0         // 0 全部 1 二串 2 三串
+    @Published var condHomeSel: String?
+    @Published var condAll = false          // 子页面「全部条件」
+    @Published var condKind = 0
+    @Published var condFirst = 3
+    @Published var condQuery = ""
+    @Published var condDir: Int = load("condDir", -1) { didSet { save("condDir", condDir) } }   // -1 从高到低
+    @Published var filter: CondFilter? = load("filter", nil) { didSet { save("filter", filter) } }
+    var condCache: [String: [Condition]] = [:]
 
     @Published var tasks: [SimTask] = load("tasks", []) { didSet { save("tasks", tasks) } }
     @Published var ledger: [String: Double] = load("ledger", [:]) { didSet { save("ledger", ledger) } }
@@ -142,6 +154,8 @@ final class Model: ObservableObject {
     @Published var remindHit = store.bool(forKey: "remindHit") { didSet { store.set(remindHit, forKey: "remindHit") } }
     @Published var remindSound = store.object(forKey: "remindSound") as? Bool ?? true { didSet { store.set(remindSound, forKey: "remindSound") } }
     @Published var remindQuiet = store.bool(forKey: "remindQuiet") { didSet { store.set(remindQuiet, forKey: "remindQuiet") } }
+
+    @Published var remindLock = store.bool(forKey: "remindLock") { didSet { store.set(remindLock, forKey: "remindLock") } }
 
     private var gapCache: [String: [Int]] = [:]
     private var missCache: (issue: Int, sums: [MissItem], tails: [MissItem])?
@@ -292,13 +306,30 @@ final class Model: ObservableObject {
                 let p = chance(nums)
                 var random = generator(nums)
                 _ = gap(&random, p)
-                gaps = (0..<min(s.count, 3000)).map { _ in gap(&random, p) }.reversed()
+                gaps = (0..<min(s.count, 30000)).map { _ in gap(&random, p) }.reversed()
                 gapCache[key] = gaps
             }
         }
         gaps.append(s.current)
         return Stats(current: s.current, average: s.average, count: nums.count == 1 ? gaps.count - 1 : s.count,
                      odds: s.odds, maximum: gaps.max() ?? s.current, gaps: gaps)
+    }
+
+    /// 上一次完整出现间隔，以及间隔不超过 k 倍平均的占比（取最近 100 次）
+    func lastGap(_ nums: [Int]) -> Int {
+        let p = chance(nums)
+        var random = generator(nums)
+        _ = gap(&random, p)
+        return gap(&random, p)
+    }
+    func share(_ nums: [Int], within k: Double) -> Double {
+        let p = chance(nums)
+        let limit = k / p
+        var random = generator(nums)
+        _ = gap(&random, p)
+        var hit = 0
+        for _ in 0..<100 where Double(gap(&random, p)) <= limit { hit += 1 }
+        return Double(hit)
     }
 
     func missItems(tail: Bool) -> [MissItem] {
@@ -437,10 +468,12 @@ final class Model: ObservableObject {
                                    "ana": .analysis, "count": .analysis, "keypad": .analysis, "sim": .sim,
                                    "simtask": .sim, "simnew": .sim, "simedit": .sim, "calendar": .sim]
         if let t = tabs[name] { tab = t }
-        if name == "cond3" { tab = .cond; condTab = 1 }
-        if name == "condsub" { tab = .cond; condFirst = 3 }
-        if name == "cond3sub" { tab = .cond; condTab = 1; condFirst = 3 }
-        if name == "condfav" { tab = .cond; condTab = 2 }
+        if name == "cond3" { tab = .cond; condHomeKind = 2 }
+        if name == "condall" { tab = .cond; condAll = true }
+        if name == "condsearch" { tab = .cond; condAll = true; condQuery = "0315" }
+        if name == "misstail" { tab = .miss; missTab = 1 }
+        if name == "filter" { condAll = true }
+        count = 100; period = 20; filter = nil; condDir = -1
         let screens: [String: Screen] = ["me": .me, "favs": .favs, "about": .about, "fb": .feedback, "msg": .messages,
                                          "edit": .me, "remind": .me, "pwd": .me, "logout": .me]
         if let s = screens[name] { screen = s }

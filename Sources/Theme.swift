@@ -113,10 +113,11 @@ struct Icon: View {
 struct RoundButton: View {
     let icon: String
     var active = false
+    var flip = false
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Icon(icon, 20).foregroundStyle(active ? Color.white : Theme.ink)
+            Icon(icon, 20).scaleEffect(x: 1, y: flip ? -1 : 1).foregroundStyle(active ? Color.white : Theme.ink)
                 .frame(width: 42, height: 42)
                 .background { if active { Circle().fill(Theme.blueFill) } }
                 .card(21)
@@ -127,14 +128,14 @@ struct RoundButton: View {
 /// 一级页面的大标题
 struct PageTitle: View {
     let title: String
-    let icon: String
+    var icon: String?
     var active = false
-    let action: () -> Void
+    var action: () -> Void = {}
     var body: some View {
         HStack {
             Text(title).font(.system(size: 28, weight: .heavy))
             Spacer()
-            RoundButton(icon: icon, active: active, action: action)
+            if let icon { RoundButton(icon: icon, active: active, action: action) }
         }
         .padding(.horizontal, 4).frame(height: 56)
     }
@@ -211,4 +212,30 @@ struct EmptyState: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+}
+
+/// 从屏幕左边缘往右滑返回
+struct SwipeBack: ViewModifier {
+    let action: () -> Void
+    @State private var offset: CGFloat = 0
+    @State private var width: CGFloat = 390
+    func body(content: Content) -> some View {
+        content
+            .offset(x: offset)
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 10, coordinateSpace: .global)
+                    .onChanged { v in if v.startLocation.x < 28 { offset = max(0, v.translation.width) } }
+                    .onEnded { v in
+                        guard v.startLocation.x < 28 else { return }
+                        if v.translation.width > width / 3 || (v.translation.width > 40 && v.velocity.width > 500) {
+                            action()
+                        }
+                        withAnimation(.spring(duration: 0.25)) { offset = 0 }
+                    }
+            )
+    }
+}
+extension View {
+    func swipeBack(_ action: @escaping () -> Void) -> some View { modifier(SwipeBack(action: action)) }
 }

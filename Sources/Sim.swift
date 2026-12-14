@@ -143,6 +143,13 @@ struct SimView: View {
                 }
             }
             .padding(.vertical, tall ? 13 : 6).card(30)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                for (i, n) in task.nums.prefix(3).enumerated() { model.numbers[i] = n }
+                model.segment = min(3, task.nums.count)
+                model.slot = model.segment - 1
+                model.go(tab: .analysis)
+            }
             VStack(spacing: 10) {
                 HStack(spacing: 10) {
                     tile("本组盈亏", money(task.profit), tone(task.profit))

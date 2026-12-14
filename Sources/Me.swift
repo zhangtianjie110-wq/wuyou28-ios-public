@@ -283,6 +283,11 @@ struct RemindPanel: View {
                 Divider().padding(.leading, 56)
                 row("ic-moon", "夜间免打扰", "23:00 – 08:00 不提醒", $model.remindQuiet)
                     .disabled(!model.remindHit).opacity(model.remindHit ? 1 : 0.45)
+                Divider().padding(.leading, 56)
+                row("ic-alarm-clock", "锁屏倒计时", "锁屏和灵动岛显示下期倒计时", Binding(
+                    get: { model.remindLock },
+                    set: { model.remindLock = $0; model.show($0 ? "演示：锁屏和灵动岛会显示下期倒计时" : "已关闭锁屏倒计时") }
+                ))
             }
             .padding(.horizontal, 14).card(28)
         }

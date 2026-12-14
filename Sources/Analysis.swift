@@ -57,10 +57,11 @@ struct AnalysisView: View {
                 }
                 Spacer()
                 Button { model.open(.count) } label: {
-                    PillLabel(text: "最近 \(model.count) 次")
+                    PillLabel(text: model.count == 0 ? "全部" : "最近 \(model.count) 次")
                 }.buttonStyle(PressStyle())
             }
-            GapChart(stats: s, shown: model.count)
+            GapChart(stats: s, shown: model.count == 0 ? s.gaps.count : model.count)
+                .id("\(model.key)-\(model.count)")
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
         .frame(minHeight: 230, maxHeight: 350)
@@ -83,43 +84,5 @@ struct AnalysisView: View {
             }
         }
         .frame(minHeight: 60, maxHeight: 110)
-    }
-}
-
-struct GapChart: View {
-    let stats: Stats
-    let shown: Int
-    var body: some View {
-        Canvas { ctx, size in
-            let data = Array(stats.gaps.suffix(shown + 1))
-            let n = data.count
-            let average = Double(stats.average)
-            let k = max(2, Int((Double(data.max() ?? 1) / average).rounded(.up)))
-            let step = k > 8 ? Int((Double(k) / 8).rounded(.up)) : 1
-            let left = 30.0, width = size.width, height = size.height
-            func y(_ v: Double) -> Double { height - 18 - v / (Double(k) * average) * (height - 30) }
-            func x(_ i: Int) -> Double { n > 1 ? left + 3 + Double(i) * (width - left - 8) / Double(n - 1) : width - 5 }
-            func label(_ s: String, _ p: CGPoint, _ anchor: UnitPoint, _ color: Color, _ weight: Font.Weight = .medium) {
-                ctx.draw(Text(s).font(.system(size: 10, weight: weight)).foregroundStyle(color), at: p, anchor: anchor)
-            }
-            for m in stride(from: 1, through: k, by: step) {
-                let yy = y(Double(m) * average)
-                var line = Path()
-                line.move(to: CGPoint(x: left - 4, y: yy)); line.addLine(to: CGPoint(x: width, y: yy))
-                ctx.stroke(line, with: .color(m == 1 ? Theme.muted.opacity(0.75) : Theme.line),
-                           style: StrokeStyle(lineWidth: 1, dash: m == 1 ? [4, 4] : []))
-                label("\(m)倍", CGPoint(x: 0, y: yy), .leading, m == 1 ? Theme.ink : Theme.muted, m == 1 ? .bold : .medium)
-            }
-            let bar = max(1, min(6, (width - left - 8) / Double(max(n, 1)) * 0.62))
-            for (i, v) in data.enumerated() {
-                let top = y(Double(v))
-                let rect = CGRect(x: x(i) - bar / 2, y: top, width: bar, height: max(0, height - 18 - top))
-                let color = i == n - 1 ? Theme.blue : (v > stats.average ? Color(0x5e9cf5, 0x5e9cf5) : Color(0xb9d0f7, 0x35507d))
-                ctx.fill(Path(roundedRect: rect, cornerRadius: bar / 2), with: .color(color))
-            }
-            label("第 \(max(1, stats.count - n + 2)) 次", CGPoint(x: left, y: height - 6), .leading, Theme.muted)
-            label("1 倍 = \(stats.average) 期", CGPoint(x: (left + width) / 2, y: height - 6), .center, Theme.muted)
-            label("当前", CGPoint(x: width - 2, y: height - 6), .trailing, Theme.blue, .bold)
-        }
     }
 }
