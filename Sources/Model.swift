@@ -331,7 +331,7 @@ final class Model: ObservableObject {
 
     // MARK: 模拟
 
-    static func dayKey(_ date: Date) -> String {
+    nonisolated static func dayKey(_ date: Date) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
