@@ -9,9 +9,7 @@ extension View {
             Button { model.toggleStar(nums) } label: {
                 Label(starred ? "取消收藏" : "收藏", systemImage: starred ? "star.slash" : "star")
             }
-            if nums.count == 3 {
-                Button { model.simulate(nums) } label: { Label("开始模拟", systemImage: "play.circle") }
-            }
+            Button { model.simulate(nums) } label: { Label("开始模拟", systemImage: "play.circle") }
             Button {
                 UIPasteboard.general.string = joinCode(nums)
                 model.show("已复制 \(joinCode(nums))")

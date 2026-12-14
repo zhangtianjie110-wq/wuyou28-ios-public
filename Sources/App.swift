@@ -13,6 +13,12 @@ struct Wuyou28SimApp: App {
 
 struct RootView: View {
     @EnvironmentObject private var model: Model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    // 打开 App 放一次启动动画（截图模式和「减弱动态效果」时不放）
+    @State private var splash: Bool = {
+        let args = ProcessInfo.processInfo.arguments
+        return !args.contains("-shot") || args.contains("splash")
+    }()
     var body: some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
@@ -35,6 +41,10 @@ struct RootView: View {
                     .background(.black.opacity(0.82), in: Capsule())
                     .frame(maxHeight: .infinity, alignment: .bottom)
                     .padding(.bottom, 100).transition(.opacity).allowsHitTesting(false)
+            }
+            if splash && !reduceMotion {
+                SplashView { withAnimation(.easeOut(duration: 0.3)) { splash = false } }
+                    .transition(.opacity).zIndex(10)
             }
         }
         .foregroundStyle(Theme.ink)
