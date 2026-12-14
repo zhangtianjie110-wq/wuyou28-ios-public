@@ -79,6 +79,7 @@ struct HeroNumber: View {
     let label: String
     let value: Int
     let pills: [(String, String)]
+    var multiple: Double? = nil             // 有倍数时大字显示倍数，期数写在下面
     var body: some View {
         GeometryReader { geo in
             let compact = geo.size.height < 290
@@ -87,9 +88,13 @@ struct HeroNumber: View {
                 Ball(text: label, size: compact ? 64 : 82, hot: true,
                      font: label.count > 4 ? (compact ? 14 : 17) : label.count > 2 ? (compact ? 19 : 23) : (compact ? 28 : 34))
                     .padding(.top, compact ? 6 : 12).padding(.bottom, 4)
-                Text("\(value)").font(.system(size: compact ? 58 : 84, weight: .bold)).monospacedDigit()
-                    .foregroundStyle(Theme.blue).lineLimit(1).minimumScaleFactor(0.4)
-                Text("期未出").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text(multiple.map { String(format: "%.1f", ($0 * 10).rounded() / 10) } ?? "\(value)")
+                        .font(.system(size: compact ? 58 : 84, weight: .bold)).monospacedDigit()
+                    if multiple != nil { Text("倍").font(.system(size: compact ? 26 : 38, weight: .bold)) }
+                }
+                .foregroundStyle(Theme.blue).lineLimit(1).minimumScaleFactor(0.4)
+                Text(multiple == nil ? "期未出" : "\(value) 期未出").font(.system(size: 13)).foregroundStyle(Theme.muted)
                 HStack(spacing: 8) {
                     ForEach(pills.indices, id: \.self) { i in
                         HStack(spacing: 4) {

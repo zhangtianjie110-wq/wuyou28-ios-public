@@ -19,13 +19,14 @@ struct MissView: View {
             ), card: { i in
                 let x = top[min(i, top.count - 1)]
                 HeroNumber(title: i == 0 ? "最冷和值" : "和值", label: "\(x.id)", value: x.current,
-                           pills: [("平均", "\(x.average)"), ("最大遗漏", "\(x.maximum)")])
+                           pills: [("平均", "\(x.average)"), ("最大遗漏", "\(x.maximum)")], multiple: ratio(x))
             }, tapCentered: { i in
                 model.analyse([top[min(i, top.count - 1)].id])
             })
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 10) {
                 ForEach(items) { x in
-                    NumberCell(label: "\(x.id)", value: x.current, hot: x.current > x.average, selected: x.id == selected, size: 34)
+                    NumberCell(label: "\(x.id)", value: x.current, hot: x.current > x.average, selected: x.id == selected, size: 34,
+                               text: multipleText(ratio(x)))
                         .onTapGesture {
                             if let k = top.firstIndex(where: { $0.id == x.id }) { shown = k; model.missSel = x.id }
                         }
@@ -45,4 +46,5 @@ struct MissView: View {
     }
 
     private func ratio(_ x: MissItem) -> Double { Double(x.current) / Double(x.average) }
+    private func multipleText(_ m: Double) -> String { String(format: "%.1f倍", (m * 10).rounded() / 10) }
 }
