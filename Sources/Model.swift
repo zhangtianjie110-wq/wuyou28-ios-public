@@ -129,7 +129,6 @@ final class Model: ObservableObject {
     @Published var slot = 2
     @Published var starred: [String] = load("starred2", []) { didSet { save("starred2", starred) } }
 
-    @Published var missTab = 0
     @Published var missSel: Int?            // nil = 倍数最高的那个
     @Published var condHomeKind = 0         // 0 全部 1 二串 2 三串
     @Published var condHomeSel: String?
@@ -159,7 +158,7 @@ final class Model: ObservableObject {
     @Published var remindLock = store.bool(forKey: "remindLock") { didSet { store.set(remindLock, forKey: "remindLock") } }
 
     private var gapCache: [String: [Int]] = [:]
-    private var missCache: (issue: Int, sums: [MissItem], tails: [MissItem])?
+    private var missCache: (issue: Int, sums: [MissItem])?
     private var clock: Task<Void, Never>?
     private var simClock: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
@@ -281,7 +280,7 @@ final class Model: ObservableObject {
         let p = chance(nums)
         let average = max(1, Int((1 / p).rounded()))
         if nums.count == 1 {
-            let item = missItems(tail: false)[nums[0]]
+            let item = missItems()[nums[0]]
             return Summary(current: item.current, average: average, count: Int(Double(draws.count) * p), odds: oddsOf(nums))
         }
         var random = generator(nums)
@@ -333,8 +332,8 @@ final class Model: ObservableObject {
         return Double(hit)
     }
 
-    func missItems(tail: Bool) -> [MissItem] {
-        if let c = missCache, c.issue == draws[0].issue { return tail ? c.tails : c.sums }
+    func missItems() -> [MissItem] {
+        if let c = missCache, c.issue == draws[0].issue { return c.sums }
         func build(_ size: Int, _ bucket: (Int) -> Int, _ p: (Int) -> Double) -> [MissItem] {
             var current = Array(repeating: -1, count: size)
             var maximum = Array(repeating: 0, count: size)
@@ -351,9 +350,8 @@ final class Model: ObservableObject {
             }
         }
         let sums = build(28, { $0 }, { Double(ways($0)) / 1000 })
-        let tails = build(10, { $0 % 10 }, { d in Double((0..<28).filter { $0 % 10 == d }.reduce(0) { $0 + ways($1) }) / 1000 })
-        missCache = (draws[0].issue, sums, tails)
-        return tail ? tails : sums
+        missCache = (draws[0].issue, sums)
+        return sums
     }
 
     // MARK: 跳转
@@ -490,7 +488,6 @@ final class Model: ObservableObject {
         if name == "cond3" { tab = .cond; condHomeKind = 2 }
         if name == "condall" { tab = .cond; condAll = true }
         if name == "condsearch" { tab = .cond; condAll = true; condQuery = "0315" }
-        if name == "misstail" { tab = .miss; missTab = 1 }
         if name == "filter" { condAll = true }
         count = 100; period = 20; filter = nil; condDir = -1
         let screens: [String: Screen] = ["me": .me, "favs": .favs, "about": .about, "fb": .feedback, "msg": .messages,
