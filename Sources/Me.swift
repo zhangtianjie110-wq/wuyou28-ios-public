@@ -39,18 +39,29 @@ struct MeView: View {
             }
             ScrollView {
                 VStack(spacing: 12) {
-                    VStack(spacing: 4) {
-                        Avatar(size: 112).padding(.bottom, 12)
+                    VStack(spacing: 0) {
+                        Avatar(size: 82).padding(.bottom, 14)
                         Text(model.nickname).font(.system(size: 28, weight: .bold))
                         Text("ID 10028").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        HStack(spacing: 5) {
+                            Icon("ic-crown", 13)
+                            Text("VIP 会员").font(.system(size: 13, weight: .bold))
+                        }
+                        .foregroundStyle(Theme.blue)
+                        .padding(.horizontal, 11).frame(height: 26)
+                        .background(Theme.white, in: Capsule())
+                        .shadow(color: .black.opacity(0.08), radius: 5, y: 3)
+                        .padding(.top, 10)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 34).card(36)
+                    .frame(maxWidth: .infinity).padding(.vertical, 15).card(40)
                     .onTapGesture { model.open(.edit) }
                     HStack(spacing: 10) {
                         shortcut("ic-star", "我的收藏", "\(model.starred.count) 个组合") { model.go(.favs) }
                         shortcut("ic-alarm-clock", "提醒设置", model.remindHit ? "已开启" : "未开启") { model.open(.remind) }
                     }
                     VStack(spacing: 0) {
+                        row("ic-crown", "会员中心", "有效期至 2027-12-12") { model.go(.vip) }
+                        Divider().padding(.leading, 62)
                         row("ic-shield-check", "账号与安全", "ID 10028") { model.open(.password) }
                         Divider().padding(.leading, 62)
                         row("ic-moon", "深色模式", ["auto": "跟随系统", "light": "关", "dark": "开"][model.theme] ?? "") {
@@ -67,7 +78,7 @@ struct MeView: View {
                             .frame(maxWidth: .infinity).frame(height: 52).card(26)
                     }.buttonStyle(PressStyle())
                 }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 24)
             }
             .scrollIndicators(.hidden)
         }
@@ -76,14 +87,14 @@ struct MeView: View {
     private func shortcut(_ icon: String, _ title: String, _ sub: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Icon(icon, 22).frame(width: 46, height: 46).background(Theme.white, in: Circle())
+                Icon(icon, 23).frame(width: 48, height: 48).background(Theme.white, in: Circle())
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 4)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.system(size: 15, weight: .bold))
-                    Text(sub).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
+                    Text(sub).font(.system(size: 11)).foregroundStyle(Theme.muted)
                 }
             }
-            .frame(maxWidth: .infinity).frame(height: 90).card(30)
+            .frame(maxWidth: .infinity).frame(height: 92).card(30)
         }.buttonStyle(PressStyle())
     }
 
@@ -91,7 +102,7 @@ struct MeView: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Icon(icon, 17).frame(width: 36, height: 36).background(Theme.white, in: Circle())
-                Text(title).font(.system(size: 14.5, weight: .bold))
+                Text(title).font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text(value).font(.system(size: 13)).foregroundStyle(Theme.muted)
                 Icon("ic-chevron-right", 16).foregroundStyle(Theme.muted)
@@ -187,9 +198,80 @@ struct AboutView: View {
                 .shadow(color: .black.opacity(0.18), radius: 12, y: 10).padding(.top, 40)
             Text("无忧28").font(.system(size: 26, weight: .bold)).padding(.top, 24)
             Text("离线模拟版 1.0").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.top, 6)
+            VStack(spacing: 0) {
+                link("用户协议", "离线版没有协议正文")
+                Divider().padding(.leading, 16)
+                link("隐私政策", "离线版没有政策正文")
+            }
+            .padding(.vertical, 4).card(30)
+            .padding(.horizontal, 16).padding(.top, 38)
             Spacer()
             Text("本应用使用随机模拟数据，仅供练习").font(.system(size: 12)).foregroundStyle(Theme.muted).padding(.bottom, 20)
         }
+    }
+
+    private func link(_ title: String, _ message: String) -> some View {
+        Button { model.show(message) } label: {
+            HStack {
+                Text(title).font(.system(size: 15, weight: .semibold))
+                Spacer()
+                Icon("ic-chevron-right", 16).foregroundStyle(Theme.muted)
+            }
+            .padding(.horizontal, 16).frame(height: 58).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+}
+
+/// 会员中心（离线版只做展示，不会扣费）
+struct VIPView: View {
+    @EnvironmentObject private var model: Model
+    private let perks = [("ic-history", "遗漏统计"), ("ic-sliders-horizontal", "条件筛选"),
+                         ("ic-chart-column", "组合分析"), ("ic-bell", "开奖提醒")]
+    var body: some View {
+        VStack(spacing: 0) {
+            BackBar(title: "会员中心", back: { model.go(.me) }) { Color.clear.frame(width: 42, height: 42) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    banner
+                    Text("会员权益").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.top, 2)
+                    VStack(spacing: 0) {
+                        ForEach(perks.indices, id: \.self) { i in
+                            if i > 0 { Divider().padding(.leading, 48) }
+                            HStack(spacing: 12) {
+                                Icon(perks[i].0, 17).frame(width: 36, height: 36).background(Theme.white, in: Circle())
+                                Text(perks[i].1).font(.system(size: 15, weight: .semibold))
+                                Spacer()
+                                Text("已开通").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.blue)
+                            }
+                            .frame(height: 64)
+                        }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 2).card(30)
+                }
+                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 16)
+            }
+            .scrollIndicators(.hidden)
+            BigButton(title: "续费会员") { model.show("离线版不会发起扣费") }
+                .padding(.horizontal, 16).padding(.bottom, 12)
+        }
+    }
+
+    private var banner: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Icon("ic-crown", 22)
+                Text("VIP 会员").font(.system(size: 20, weight: .bold))
+                Spacer()
+                Text("ID 10028").font(.system(size: 13)).opacity(0.85)
+            }
+            Spacer()
+            Text("有效期至").font(.system(size: 12)).opacity(0.85)
+            Text("2027-12-12").font(.system(size: 34, weight: .bold)).monospacedDigit().padding(.top, 2)
+        }
+        .foregroundStyle(.white)
+        .padding(24).frame(height: 220)
+        .background(Theme.blueFill, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .shadow(color: Color(0x0a5fe0, 0x0a5fe0, alpha: 0.24), radius: 14, y: 10)
     }
 }
 
