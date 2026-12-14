@@ -14,6 +14,7 @@ struct Wuyou28SimApp: App {
 struct RootView: View {
     @EnvironmentObject private var model: Model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     // 打开 App 放一次启动动画（截图模式和「减弱动态效果」时不放）
     @State private var splash: Bool = {
         let args = ProcessInfo.processInfo.arguments
@@ -44,6 +45,13 @@ struct RootView: View {
             }
         }
         .foregroundStyle(Theme.ink)
+        // 锁屏和灵动岛：打开软件、开出新一期、状态变化时更新
+        .task { model.syncLockScreen() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { model.syncLockScreen() } }
+        .onChange(of: model.draws.first?.issue) { model.syncLockScreen() }
+        .onChange(of: model.loggedIn) { model.syncLockScreen() }
+        .onChange(of: model.late) { model.syncLockScreen() }
+        .onChange(of: model.maintenance > 0) { model.syncLockScreen() }
     }
 
     /// 系统自带的液态玻璃底栏：按住可左右拖动切换
