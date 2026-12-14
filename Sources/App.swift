@@ -22,7 +22,6 @@ struct RootView: View {
                 switch model.screen {
                 case .tabs: tabs
                 case .me: MeView().transition(.move(edge: .trailing))
-                case .vip: VIPView().transition(.move(edge: .trailing))
                 case .favs: FavoritesView().transition(.move(edge: .trailing))
                 case .about: AboutView().transition(.move(edge: .trailing))
                 case .feedback: FeedbackView().transition(.move(edge: .trailing))

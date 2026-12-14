@@ -75,7 +75,7 @@ struct CondFilter: Equatable {
 }
 
 enum Sheet: Equatable { case period, count, keypad, filter, edit, remind, password, logout, simNew, simEdit, calendar }
-enum Screen: Equatable { case tabs, me, vip, favs, about, feedback, messages }
+enum Screen: Equatable { case tabs, me, favs, about, feedback, messages }
 enum Tab: Int, CaseIterable {
     case home, miss, cond, analysis, sim
     var title: String { ["首页", "遗漏", "条件", "分析", "模拟"][rawValue] }
@@ -116,7 +116,7 @@ final class Model: ObservableObject {
     @Published var segment = 3
     @Published var numbers = [7, 7, 7]
     @Published var slot = 2
-    @Published var starred: [String] = load("starred2", ["03 15", "04 07", "07 07 07"]) { didSet { save("starred2", starred) } }
+    @Published var starred: [String] = load("starred2", []) { didSet { save("starred2", starred) } }
 
     @Published var missTab = 0
     @Published var missIndex = 18
@@ -434,7 +434,7 @@ final class Model: ObservableObject {
                                    "ana": .analysis, "count": .analysis, "keypad": .analysis, "sim": .sim,
                                    "simtask": .sim, "simnew": .sim, "simedit": .sim, "calendar": .sim]
         if let t = tabs[name] { tab = t }
-        let screens: [String: Screen] = ["me": .me, "vip": .vip, "favs": .favs, "about": .about, "fb": .feedback, "msg": .messages,
+        let screens: [String: Screen] = ["me": .me, "favs": .favs, "about": .about, "fb": .feedback, "msg": .messages,
                                          "edit": .me, "remind": .me, "pwd": .me, "logout": .me]
         if let s = screens[name] { screen = s }
         let sheets: [String: Sheet] = ["period": .period, "count": .count, "keypad": .keypad, "filter": .filter,
