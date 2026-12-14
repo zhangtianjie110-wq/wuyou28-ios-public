@@ -50,10 +50,10 @@ struct MeView: View {
                         Avatar(size: face)
                         Text(model.nickname).font(.system(size: 36, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                     }
+                    .padding(.bottom, up * 2)          // 只挪内容，点击区域不盖住标题栏
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .onTapGesture { model.open(.edit) }
-                    .offset(y: -up)
                     VStack(spacing: 14) {
                         HStack(spacing: 14) {
                             tile("ic-user", "账号", "10028", height: cell)
@@ -90,9 +90,9 @@ struct MeView: View {
             UISelectionFeedbackGenerator().selectionChanged()
             action()
         } label: {
-            VStack(spacing: 7) {
-                Icon(icon, 25).foregroundStyle(on ? Color.white : Theme.ink)
-                    .frame(width: 54, height: 54)
+            VStack(spacing: height < 120 ? 3 : 7) {          // 矮屏幕上图标缩小
+                Icon(icon, height < 120 ? 21 : 25).foregroundStyle(on ? Color.white : Theme.ink)
+                    .frame(width: height < 120 ? 44 : 54, height: height < 120 ? 44 : 54)
                     .background { if on { Circle().fill(Theme.blueFill) } else { Circle().fill(Theme.white) } }
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 4)
                 Text(title).font(.system(size: 16, weight: .bold))
