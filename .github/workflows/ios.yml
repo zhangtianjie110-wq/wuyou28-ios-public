@@ -4,7 +4,7 @@ on:
     branches: [preview-offline]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: macos-26
@@ -52,3 +52,9 @@ jobs:
           name: screenshots
           path: build/shots
           if-no-files-found: ignore
+      - name: Publish IPA and screenshots to build-output branch
+        run: |
+          mkdir out && cp build/Wuyou28-sim.ipa out/ && cp build/shots/*.png out/
+          cd out && git init -q -b build-output && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Build of $GITHUB_SHA"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" build-output
