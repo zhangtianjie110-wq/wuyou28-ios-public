@@ -45,7 +45,8 @@ jobs:
             case $name in *-dark) xcrun simctl ui "$ID" appearance dark;; esac
             xcrun simctl launch --terminate-running-process "$ID" com.wuyou28.sim -shot "${name%-dark}"
             sleep 5
-            if ! xcrun simctl spawn "$ID" launchctl list | grep -q com.wuyou28.sim; then echo "::error::页面闪退：$name"; FAILED=1; fi
+            RUNNING=$(xcrun simctl spawn "$ID" launchctl list)
+            if [[ "$RUNNING" != *com.wuyou28.sim* ]]; then echo "::error::页面闪退：$name"; FAILED=1; fi
             xcrun simctl io "$ID" screenshot "build/shots/$name.png"
           done
           exit $FAILED
