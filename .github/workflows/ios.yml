@@ -1,0 +1,54 @@
+name: Build offline IPA
+on:
+  push:
+    branches: [preview-offline]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
+          xcodebuild -project Wuyou28Sim.xcodeproj -scheme Wuyou28Sim -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -60
+          mkdir -p build/ipa/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/Wuyou28Sim.app build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Wuyou28-sim.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wuyou28-sim-IPA
+          path: build/Wuyou28-sim.ipa
+      - name: Simulator screenshots
+        run: |
+          set -o pipefail
+          xcodebuild -project Wuyou28Sim.xcodeproj -scheme Wuyou28Sim -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO build | tail -20
+          TYPE=$(xcrun simctl list devicetypes | grep -E 'iPhone (16 Plus|15 Pro Max|17 Pro Max|16 Pro Max)' | head -1 | sed -E 's/.*\((com[^)]*)\)/\1/')
+          RUNTIME=$(xcrun simctl list runtimes | grep '^iOS 26' | tail -1 | grep -oE 'com\.apple\.CoreSimulator\.SimRuntime\.[A-Za-z0-9-]+')
+          ID=$(xcrun simctl create shot "$TYPE" "$RUNTIME")
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID"
+          xcrun simctl status_bar "$ID" override --time 9:41 --batteryLevel 100
+          xcrun simctl install "$ID" build/sim/Build/Products/Debug-iphonesimulator/Wuyou28Sim.app
+          mkdir -p build/shots
+          for name in home ana period count keypad home-dark ana-dark; do
+            xcrun simctl ui "$ID" appearance light
+            case $name in *-dark) xcrun simctl ui "$ID" appearance dark;; esac
+            xcrun simctl launch --terminate-running-process "$ID" com.wuyou28.sim -shot "${name%-dark}"
+            sleep 6
+            xcrun simctl io "$ID" screenshot "build/shots/$name.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: build/shots
+          if-no-files-found: ignore
