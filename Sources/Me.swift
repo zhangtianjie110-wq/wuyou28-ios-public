@@ -40,35 +40,45 @@ struct MeView: View {
             }
             GeometryReader { geo in
                 let small = geo.size.height < 600          // 小屏手机卡片和头像缩一点
-                let cell: CGFloat = small ? 128 : 164
+                let cell: CGFloat = small ? 112 : 136
+                let face: CGFloat = small ? 104 : 132
+                // 退出登录固定在底部；头像昵称和四张卡片整体上移，屏幕矮时少移一些
+                let free = geo.size.height - (cell * 2 + 14) - 54 - 40 - 12
+                let up = max(0, min(54, (free - (face + 57)) / 2))
                 VStack(spacing: 14) {
                     VStack(spacing: 14) {
-                        Avatar(size: small ? 104 : 132)
+                        Avatar(size: face)
                         Text(model.nickname).font(.system(size: 36, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .onTapGesture { model.open(.edit) }
-                    HStack(spacing: 14) {
-                        tile("ic-user", "账号", "10028", height: cell)
-                        tile("ic-tag", "昵称", model.nickname, height: cell) { model.open(.edit) }
-                    }
-                    HStack(spacing: 14) {
-                        tile("ic-bell", "后台通知", model.remindHit ? "已开启" : "未开启", on: model.remindHit, height: cell) {
-                            model.remindHit.toggle()
-                            model.show(model.remindHit ? "演示：已开启后台通知" : "已关闭后台通知")
+                    .offset(y: -up)
+                    VStack(spacing: 14) {
+                        HStack(spacing: 14) {
+                            tile("ic-user", "账号", "10028", height: cell)
+                            tile("ic-tag", "昵称", model.nickname, height: cell) { model.open(.edit) }
                         }
-                        tile("ic-moon", "深色模式", ["auto": "跟随系统", "light": "关", "dark": "开"][model.theme] ?? "",
-                             on: model.theme == "dark", height: cell) {
-                            model.theme = ["auto": "dark", "dark": "light", "light": "auto"][model.theme] ?? "auto"
+                        HStack(spacing: 14) {
+                            tile("ic-bell", "后台通知", model.remindHit ? "已开启" : "未开启", on: model.remindHit, height: cell) {
+                                model.remindHit.toggle()
+                                model.show(model.remindHit ? "演示：已开启后台通知" : "已关闭后台通知")
+                            }
+                            tile("ic-moon", "深色模式", ["auto": "跟随系统", "light": "关", "dark": "开"][model.theme] ?? "",
+                                 on: model.theme == "dark", height: cell) {
+                                model.theme = ["auto": "dark", "dark": "light", "light": "auto"][model.theme] ?? "auto"
+                            }
                         }
                     }
+                    .padding(.horizontal, 10)
+                    .offset(y: -up * 50 / 54)
                     Button { model.open(.logout) } label: {
                         Text("退出登录").font(.system(size: 16, weight: .bold)).foregroundStyle(Color(0xe5362c, 0xff6b62))
-                            .frame(maxWidth: .infinity).frame(height: 56).card(28)
+                            .frame(maxWidth: .infinity).frame(height: 54).card(27)
                     }.buttonStyle(PressStyle())
+                    .padding(.horizontal, 10).padding(.top, 12)
                 }
-                .padding(.horizontal, 16).padding(.bottom, 24)
+                .padding(.horizontal, 16).padding(.bottom, 12)
             }
         }
     }
@@ -80,16 +90,16 @@ struct MeView: View {
             UISelectionFeedbackGenerator().selectionChanged()
             action()
         } label: {
-            VStack(spacing: 8) {
-                Icon(icon, 28).foregroundStyle(on ? Color.white : Theme.ink)
-                    .frame(width: 64, height: 64)
+            VStack(spacing: 7) {
+                Icon(icon, 25).foregroundStyle(on ? Color.white : Theme.ink)
+                    .frame(width: 54, height: 54)
                     .background { if on { Circle().fill(Theme.blueFill) } else { Circle().fill(Theme.white) } }
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 4)
                 Text(title).font(.system(size: 16, weight: .bold))
                 Text(value).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity).frame(height: height).card(44)
+            .frame(maxWidth: .infinity).frame(height: height).card(34)
         }.buttonStyle(PressStyle())
     }
 }
