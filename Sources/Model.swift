@@ -131,7 +131,7 @@ final class Model: ObservableObject {
     @Published var starred: [String] = load("starred2", []) { didSet { save("starred2", starred) } }
 
     @Published var missSel: Int?            // nil = 倍数最高的那个
-    @Published var condHomeKind = 0         // 0 全部 1 二串 2 三串
+    @Published var condHomeKind = 0         // 0 全部 1 二串 2 三串 3 收藏
     @Published var condHomeSel: String?
     @Published var condAll = false          // 子页面「全部条件」
     @Published var condKind = 0
@@ -502,6 +502,7 @@ final class Model: ObservableObject {
                                    "simtask": .sim, "simnew": .sim, "simedit": .sim, "calendar": .sim]
         if let t = tabs[name] { tab = t }
         if name == "cond3" { tab = .cond; condHomeKind = 2 }
+        if name == "condfav" || name == "condempty" { tab = .cond; condHomeKind = 3 }
         if name == "condall" { tab = .cond; condAll = true }
         if name == "condsearch" { tab = .cond; condAll = true; condQuery = "0315" }
         if name == "filter" { condAll = true }
@@ -515,7 +516,7 @@ final class Model: ObservableObject {
         let sheets: [String: Sheet] = ["period": .period, "count": .count, "keypad": .keypad, "filter": .filter,
                                        "simnew": .simNew, "simedit": .simEdit, "calendar": .calendar]
         if let s = sheets[name] { sheet = s }
-        starred = name == "sim" ? [] : ["03 15", "04 07", "07 07 07"]
+        starred = name == "sim" || name == "condempty" ? [] : ["03 15", "04 07", "07 07 07"]
         tasks = ["simtask", "simedit"].contains(name) ? [SimTask(id: 1, nums: [7, 14, 21], done: 12, total: 50, stake: 0.5, profit: -6)] : []
         selectedTask = 1
         return true

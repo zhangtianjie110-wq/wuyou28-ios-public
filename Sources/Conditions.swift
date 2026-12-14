@@ -48,9 +48,13 @@ extension Model {
         return list
     }
 
-    /// 条件页主页面：倍数最高的 16 个
+    /// 条件页主页面：倍数最高的 16 个；「收藏」里是全部收藏
     func homeConditions() -> [Condition] {
-        cached("home-\(draws.first?.issue ?? 0)-\(condHomeKind)") {
+        // 全部条件里长按收藏的、分析页点星标的，都在这里
+        if condHomeKind == 3 {
+            return starred.map(parseKey).filter { !$0.isEmpty }.map(condition).sorted { $0.multiple > $1.multiple }
+        }
+        return cached("home-\(draws.first?.issue ?? 0)-\(condHomeKind)") {
             Array(condNumbers(kind: condHomeKind, first: nil).map(condition).sorted { $0.multiple > $1.multiple }.prefix(16))
         }
     }
@@ -99,35 +103,53 @@ struct ConditionsView: View {
         return VStack(spacing: 10) {
             PageTitle(title: "条件", icon: "ic-layout-grid", action: { withAnimation(.easeInOut(duration: 0.25)) { model.condAll = true } })
                 .padding(.horizontal, 16)
-            SegmentBar(items: ["全部", "二串", "三串"], selected: model.condHomeKind) {
+            SegmentBar(items: ["全部", "二串", "三串", "收藏"], selected: model.condHomeKind) {
                 model.condHomeKind = $0
                 model.condHomeSel = nil
             }
             .padding(.horizontal, 16)
-            Carousel(count: list.count, index: Binding(
-                get: { list.firstIndex { $0.id == model.condHomeSel } ?? 0 },
-                set: { if $0 < list.count { model.condHomeSel = list[$0].id } }
-            ), card: { i in
-                let c = list[min(i, list.count - 1)]
-                HeroNumber(title: i == 0 ? "最冷条件" : "第 \(i + 1) 冷", label: c.id, value: c.current,
-                           pills: [("倍数", c.multipleText), ("平均", "\(c.average)")])
-            }, tapCentered: { i in
-                model.analyse(list[min(i, list.count - 1)].nums)
-            })
-            .id(model.condHomeKind)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 10) {
-                ForEach(list) { c in
-                    NumberCell(label: c.id, value: 0, hot: c.multiple > 1, selected: c.id == selected, size: 38,
-                               text: c.multipleText, tint: Theme.blue)
-                        .onTapGesture { model.condHomeSel = c.id }
-                        .comboMenu(c.nums, model: model)
+            if list.isEmpty {
+                EmptyState(icon: "ic-star", title: "还没有收藏组合", sub: "在分析页点星标收藏的组合\n会出现在这里", button: "去分析页") { model.go(tab: .analysis) }
+            } else {
+                Carousel(count: list.count, index: Binding(
+                    get: { list.firstIndex { $0.id == model.condHomeSel } ?? 0 },
+                    set: { if $0 < list.count { model.condHomeSel = list[$0].id } }
+                ), card: { i in
+                    let c = list[min(i, list.count - 1)]
+                    HeroNumber(title: i == 0 ? "最冷条件" : "第 \(i + 1) 冷", label: c.id, value: c.current,
+                               pills: [("倍数", c.multipleText), ("平均", "\(c.average)")])
+                }, tapCentered: { i in
+                    model.analyse(list[min(i, list.count - 1)].nums)
+                })
+                .id("\(model.condHomeKind)-\(list.count)")
+                Group {
+                    if model.condHomeKind == 3 {
+                        // 收藏可能不止 16 个：高度和 16 格一样，里面上下滑
+                        homeGrid(Array(repeating: list[0], count: 16), selected: nil).hidden()
+                            .overlay(alignment: .top) {
+                                ScrollView { homeGrid(list, selected: selected) }.scrollIndicators(.hidden)
+                            }
+                    } else {
+                        homeGrid(list, selected: selected)
+                    }
                 }
+                .padding(.horizontal, 8).padding(.vertical, 14)
+                .card(30)
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 8).padding(.vertical, 14)
-            .card(30)
-            .padding(.horizontal, 16)
         }
         .onAppear { if model.condHomeSel == nil { model.condHomeSel = list.first?.id } }
+    }
+
+    private func homeGrid(_ list: [Condition], selected: String?) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 10) {
+            ForEach(Array(list.enumerated()), id: \.offset) { _, c in
+                NumberCell(label: c.id, value: 0, hot: c.multiple > 1, selected: c.id == selected, size: 38,
+                           text: c.multipleText, tint: Theme.blue)
+                    .onTapGesture { model.condHomeSel = c.id }
+                    .comboMenu(c.nums, model: model)
+            }
+        }
     }
 }
 
