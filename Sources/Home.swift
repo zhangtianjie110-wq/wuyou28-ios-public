@@ -6,19 +6,87 @@ struct HomeView: View {
     var body: some View {
         VStack(spacing: 12) {
             header
-            ScrollView {
-                VStack(spacing: 12) {
-                    hero
-                    records
-                }
-                .padding(.horizontal, 16).padding(.bottom, 16)
+            if model.offline || model.loading {
+                netState
+            } else {
+                content
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .zIndex(-1)
-            .mask { Rectangle().padding(.top, -10).ignoresSafeArea() }
         }
         .task { await model.askNotification() }
+    }
+
+    private var content: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                hero
+                records
+            }
+            .padding(.horizontal, 16).padding(.bottom, 16)
+        }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .zIndex(-1)
+        .mask { Rectangle().padding(.top, -10).ignoresSafeArea() }
+    }
+
+    /// 加载中 / 断网：没有卡片，居中放在页面背景上
+    private var netState: some View {
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                if model.offline {
+                    Icon("ic-wifi-off", 48).foregroundStyle(Theme.muted)
+                    Text("网络连接失败").font(.system(size: 19, weight: .bold)).padding(.top, 20)
+                    Text("请检查网络后再试").font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        .padding(.top, 10).padding(.bottom, 26)
+                    Button { model.retry() } label: {
+                        Text("重新加载").font(.system(size: 15, weight: .bold)).foregroundStyle(Theme.blue)
+                            .padding(.horizontal, 28).frame(height: 44).card(22)
+                    }.buttonStyle(PressStyle())
+                } else {
+                    ProgressView().controlSize(.large)
+                    Text("加载中").font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.top, 14)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, geo.size.height * 0.25)
+        }
+    }
+
+    /// 维护和延迟时，开奖卡大小不变，里面换成状态说明
+    private var hero: some View {
+        Group {
+            if model.maintenance > 0 {
+                drawFace.hidden().overlay { maintenanceFace }
+            } else if model.late {
+                drawFace.hidden().overlay { lateFace }
+            } else {
+                drawFace
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .card(30)
+    }
+
+    private var maintenanceFace: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Icon("ic-wrench", 18).foregroundStyle(Color(0xe8850c, 0xe8850c))
+                Text("系统维护中").font(.system(size: 15, weight: .bold))
+            }
+            Text(String(format: "%02d:%02d", model.maintenance / 60, model.maintenance % 60))
+                .font(.system(size: 52, weight: .bold)).monospacedDigit().foregroundStyle(Theme.blue)
+                .padding(.top, 8).padding(.bottom, 2)
+            Text("\(model.maintenanceEnd) 恢复开奖").font(.system(size: 13)).foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var lateFace: some View {
+        VStack(spacing: 0) {
+            Icon("ic-clock", 40).foregroundStyle(Color(0xe8850c, 0xe8850c))
+            Text("开奖结果延迟").font(.system(size: 19, weight: .bold)).padding(.top, 12)
+            Text("第 \(String((model.draws.first?.issue ?? 0) + 1)) 期 · 出结果后自动更新")
+                .font(.system(size: 13)).foregroundStyle(Theme.muted).padding(.top, 8)
+        }
     }
 
     private var header: some View {
@@ -54,7 +122,7 @@ struct HomeView: View {
         .frame(height: 60).padding(.horizontal, 16)
     }
 
-    private var hero: some View {
+    private var drawFace: some View {
         let last = model.draws[0]
         let shown = model.flashing ?? model.rolling.map { $0.digits + [$0.sum] } ?? (last.digits + [last.sum])
         return VStack(spacing: 0) {
@@ -109,8 +177,6 @@ struct HomeView: View {
             .frame(height: 6).padding(.horizontal, 20).padding(.top, 18)
         }
         .padding(.top, 18).padding(.bottom, 16)
-        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .card(30)
     }
 
     private var flowFill: some View {

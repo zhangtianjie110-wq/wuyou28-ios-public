@@ -85,8 +85,8 @@ struct CondFilter: Codable, Equatable {
     }
 }
 
-enum Sheet: Equatable { case period, count, keypad, filter, edit, remind, password, logout, simNew, simEdit, calendar }
-enum Screen: Equatable { case tabs, me, favs, about, feedback, messages }
+enum Sheet: Equatable { case period, count, keypad, filter, simNew, simEdit, calendar }
+enum Screen: Equatable { case tabs, messages }
 enum Tab: Int, CaseIterable {
     case home, miss, cond, analysis, sim
     var title: String { ["首页", "遗漏", "条件", "分析", "模拟"][rawValue] }
@@ -149,14 +149,19 @@ final class Model: ObservableObject {
     @Published var messages: [Message] = load("messages", [Message(title: "系统消息", detail: "消息中心已支持分类查看")]) {
         didSet { save("messages", messages) }
     }
-    @Published var nickname = store.string(forKey: "nickname") ?? "无忧" { didSet { store.set(nickname, forKey: "nickname") } }
-    @Published var avatar: Data? = store.data(forKey: "avatar") { didSet { store.set(avatar, forKey: "avatar") } }
     @Published var theme = store.string(forKey: "theme") ?? "auto" { didSet { store.set(theme, forKey: "theme") } }
     @Published var remindHit = store.bool(forKey: "remindHit") { didSet { store.set(remindHit, forKey: "remindHit") } }
     @Published var remindSound = store.object(forKey: "remindSound") as? Bool ?? true { didSet { store.set(remindSound, forKey: "remindSound") } }
     @Published var remindQuiet = store.bool(forKey: "remindQuiet") { didSet { store.set(remindQuiet, forKey: "remindQuiet") } }
 
     @Published var remindLock = store.bool(forKey: "remindLock") { didSet { store.set(remindLock, forKey: "remindLock") } }
+
+    // 首页状态：接真实数据后由数据层设置
+    @Published var offline = false          // 断网页
+    @Published var loading = false          // 加载中
+    @Published var late = false             // 开奖结果延迟
+    @Published var maintenance = 0          // 维护剩余秒数，0 = 没在维护
+    @Published var maintenanceEnd = "00:30" // 恢复开奖的时间
 
     private var gapCache: [String: [Int]] = [:]
     private var missCache: (issue: Int, sums: [MissItem])?
@@ -180,6 +185,16 @@ final class Model: ObservableObject {
         if !frozen { start() }
     }
 
+    /// 断网页的「重新加载」。接真实数据后在这里重新请求
+    func retry() {
+        offline = false
+        loading = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            loading = false
+        }
+    }
+
     // MARK: 通知
 
     /// 第一次进首页时用系统自带的框问通知权限（iOS 只会弹这一次）
@@ -201,7 +216,8 @@ final class Model: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
-                if self.drawing { continue }
+                if self.maintenance > 0 { self.maintenance -= 1; continue }
+                if self.drawing || self.late || self.loading || self.offline { continue }
                 if self.seconds > 0 { self.seconds -= 1 }
                 if self.seconds == 0 { await self.runDraw() }
             }
@@ -471,21 +487,6 @@ final class Model: ObservableObject {
         show("注册成功，请登录")
         withAnimation { registering = false }
     }
-    func changePassword(_ old: String, _ new: String, _ again: String) {
-        if old.isEmpty { return show("请输入原密码") }
-        if accounts[username] != digest(old) { return show("原密码不对") }
-        if new.count < 6 { return show("新密码至少 6 位") }
-        if new != again { return show("两次输入的新密码不一致") }
-        var all = accounts
-        all[username] = digest(new)
-        accounts = all
-        close()
-        show("密码已修改")
-    }
-    func logout() {
-        store.set(0, forKey: "sessionUntil")
-        withAnimation { loggedIn = false; sheet = nil; screen = .tabs }
-    }
 
     #if DEBUG
     /// 打包时给每个页面截图用
@@ -505,12 +506,14 @@ final class Model: ObservableObject {
         if name == "condsearch" { tab = .cond; condAll = true; condQuery = "0315" }
         if name == "filter" { condAll = true }
         count = 100; period = 20; filter = nil; condDir = -1
-        let screens: [String: Screen] = ["me": .me, "favs": .favs, "about": .about, "fb": .feedback, "msg": .messages,
-                                         "edit": .me, "remind": .me, "pwd": .me, "logout": .me]
+        offline = name == "offline"
+        loading = name == "loading"
+        late = name == "late"
+        maintenance = name == "maint" ? 24 * 60 : 0
+        let screens: [String: Screen] = ["msg": .messages]
         if let s = screens[name] { screen = s }
         let sheets: [String: Sheet] = ["period": .period, "count": .count, "keypad": .keypad, "filter": .filter,
-                                       "simnew": .simNew, "simedit": .simEdit, "calendar": .calendar,
-                                       "edit": .edit, "remind": .remind, "pwd": .password, "logout": .logout]
+                                       "simnew": .simNew, "simedit": .simEdit, "calendar": .calendar]
         if let s = sheets[name] { sheet = s }
         starred = name == "sim" ? [] : ["03 15", "04 07", "07 07 07"]
         tasks = ["simtask", "simedit"].contains(name) ? [SimTask(id: 1, nums: [7, 14, 21], done: 12, total: 50, stake: 0.5, profit: -6)] : []

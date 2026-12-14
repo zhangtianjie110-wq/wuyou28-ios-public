@@ -27,10 +27,6 @@ struct RootView: View {
             } else {
                 switch model.screen {
                 case .tabs: tabs
-                case .me: MeView().swipeBack { model.go(tab: .home) }.transition(.move(edge: .trailing))
-                case .favs: FavoritesView().swipeBack { model.go(.me) }.transition(.move(edge: .trailing))
-                case .about: AboutView().swipeBack { model.go(.me) }.transition(.move(edge: .trailing))
-                case .feedback: FeedbackView().swipeBack { model.go(.me) }.transition(.move(edge: .trailing))
                 case .messages: MessagesView().swipeBack { model.go(tab: .home) }.transition(.move(edge: .trailing))
                 }
             }
