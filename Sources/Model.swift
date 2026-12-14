@@ -56,7 +56,9 @@ final class Model: ObservableObject {
     @Published var draws: [Draw] = []       // 新的在前
     @Published var seconds = 78
     @Published var drawing = false
-    @Published var flashing: [Int]?
+    @Published var flashing: [Int]?        // 等待开奖时乱跳的数字
+    @Published var rolling: Draw?          // 正在滚进来的结果
+    @Published var landed: Int?            // 刚落进列表的期号
     @Published var period = 30
     @Published var count = 50
     @Published var segment = 3
@@ -109,20 +111,25 @@ final class Model: ObservableObject {
     }
 
     private func runDraw() async {
+        let last = draws[0]
+        let next = Draw(issue: last.issue + 1, minutes: last.minutes + 3, digits: (0..<3).map { _ in Int.random(in: 0...9) })
+        seconds = Model.interval
+        if UIAccessibility.isReduceMotionEnabled { draws.insert(next, at: 0); return }
         drawing = true
-        for _ in 0..<20 {
+        for _ in 0..<20 {                      // 1.8 秒：号码乱跳
             flashing = [Int.random(in: 0...9), Int.random(in: 0...9), Int.random(in: 0...9), Int.random(in: 0...27)]
             try? await Task.sleep(for: .milliseconds(90))
         }
-        let last = draws[0]
-        let next = Draw(issue: last.issue + 1, minutes: last.minutes + 3, digits: (0..<3).map { _ in Int.random(in: 0...9) })
-        withAnimation(.spring(duration: 0.7, bounce: 0.3)) {
-            flashing = nil
-            draws.insert(next, at: 0)
-        }
-        seconds = Model.interval
+        rolling = next                         // 2.5 秒：结果从左滚入，和值先到
+        flashing = nil
+        try? await Task.sleep(for: .milliseconds(2500))
+        landed = next.issue
+        draws.insert(next, at: 0)
+        rolling = nil
         drawing = false
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        try? await Task.sleep(for: .milliseconds(1500))
+        landed = nil
     }
 
     func show(_ message: String) {
