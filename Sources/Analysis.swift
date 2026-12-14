@@ -3,64 +3,29 @@ import SwiftUI
 struct AnalysisView: View {
     @EnvironmentObject private var model: Model
     let bottomSpace: CGFloat
-    @Namespace private var space
-
     var body: some View {
-        let s = model.stats()
+        let s = model.stats(model.picked)
         VStack(spacing: 10) {
-            header
-            segments
+            PageTitle(title: "分析", icon: "ic-star", action: { model.toggleStar() })
+                .overlay(alignment: .trailing) {
+                    if model.starred.contains(model.key) {
+                        Image(systemName: "star.fill").font(.system(size: 19)).foregroundStyle(Theme.blue)
+                            .frame(width: 42, height: 42).allowsHitTesting(false).padding(.trailing, 4)
+                            .background(Circle().fill(Theme.white).padding(.trailing, 4))
+                    }
+                }
+            SegmentBar(items: ["一串", "二串", "三串"], selected: model.segment - 1) { model.segment = $0 + 1; model.slot = $0 }
             picker
             chartCard(s)
             tiles(s)
-            BigButton(title: "开始模拟") { model.show("模拟页下一版做") }
+            BigButton(title: "开始模拟") {
+                model.newNumbers = model.picked
+                model.go(tab: .sim)
+                model.open(.simNew)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, bottomSpace)
-    }
-
-    private var header: some View {
-        let on = model.starred.contains(model.key)
-        return HStack {
-            Text("分析").font(.system(size: 28, weight: .heavy))
-            Spacer()
-            Button {
-                if on { model.starred.remove(model.key); model.show("已取消收藏") }
-                else { model.starred.insert(model.key); model.show("已收藏组合 \(model.key)") }
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            } label: {
-                Image(systemName: on ? "star.fill" : "star").font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(on ? Theme.blue : Theme.ink)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 42, height: 42).card(21)
-            }.buttonStyle(PressStyle())
-        }
-        .padding(.horizontal, 4).frame(height: 56)
-    }
-
-    private var segments: some View {
-        HStack(spacing: 0) {
-            ForEach(1...3, id: \.self) { i in
-                let on = model.segment == i
-                Button {
-                    withAnimation(.spring(duration: 0.3)) { model.segment = i; model.slot = i - 1 }
-                    UISelectionFeedbackGenerator().selectionChanged()
-                } label: {
-                    Text(["一串", "二串", "三串"][i - 1])
-                        .font(.system(size: 13, weight: on ? .bold : .regular))
-                        .foregroundStyle(on ? Theme.blue : Theme.ink)
-                        .frame(maxWidth: .infinity).frame(height: 32)
-                        .background {
-                            if on {
-                                Capsule().fill(Theme.white).shadow(color: .black.opacity(0.10), radius: 4, y: 2)
-                                    .matchedGeometryEffect(id: "seg", in: space)
-                            }
-                        }
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-            }
-        }
-        .padding(4).card(22)
     }
 
     private var picker: some View {
@@ -68,7 +33,7 @@ struct AnalysisView: View {
             ForEach(0..<model.segment, id: \.self) { i in
                 Button {
                     model.slot = i
-                    withAnimation(.spring(duration: 0.35)) { model.sheet = .keypad }
+                    model.open(.keypad)
                 } label: {
                     VStack(spacing: 8) {
                         Ball(text: String(format: "%02d", model.numbers[i]), hot: true, font: 22)
@@ -91,7 +56,7 @@ struct AnalysisView: View {
                     }.foregroundStyle(Theme.blue)
                 }
                 Spacer()
-                Button { withAnimation(.spring(duration: 0.35)) { model.sheet = .count } } label: {
+                Button { model.open(.count) } label: {
                     PillLabel(text: "最近 \(model.count) 次")
                 }.buttonStyle(PressStyle())
             }

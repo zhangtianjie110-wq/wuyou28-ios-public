@@ -21,38 +21,28 @@ struct HomeView: View {
 
     private var header: some View {
         HStack {
-            Button { model.show("“我的”下一版做") } label: {
-                Image(uiImage: face).resizable().frame(width: 42, height: 42)
-                    .background(Theme.white, in: Circle())
+            Button { model.go(.me) } label: {
+                Avatar(size: 42)
                     .shadow(color: .black.opacity(0.14), radius: 7, y: 6)
             }.buttonStyle(PressStyle())
             Spacer()
             Text("无忧28").font(.system(size: 20, weight: .bold))
             Spacer()
-            Button { model.show("消息中心下一版做") } label: {
-                Image(systemName: "bell").font(.system(size: 18, weight: .medium))
+            Button { model.go(.messages) } label: {
+                Icon("ic-bell", 20)
                     .frame(width: 42, height: 42)
                     .card(21)
                     .overlay(alignment: .topTrailing) {
-                        Text("3").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
-                            .frame(width: 17, height: 17).background(Color(0xff3b30, 0xff453a), in: Circle())
-                            .offset(x: 3, y: -3)
+                        let unread = model.messages.filter(\.unread).count
+                        if unread > 0 {
+                            Text("\(min(unread, 99))").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                .frame(minWidth: 17, minHeight: 17).background(Color(0xff3b30, 0xff453a), in: Capsule())
+                                .offset(x: 3, y: -3)
+                        }
                     }
             }.buttonStyle(PressStyle())
         }
         .frame(height: 60).padding(.horizontal, 16)
-    }
-
-    /// 笑脸头像
-    private var face: UIImage {
-        UIGraphicsImageRenderer(size: CGSize(width: 84, height: 84)).image { _ in
-            let path = UIBezierPath()
-            path.move(to: CGPoint(x: 22, y: 31)); path.addLine(to: CGPoint(x: 22, y: 42))
-            path.move(to: CGPoint(x: 62, y: 31)); path.addLine(to: CGPoint(x: 62, y: 42))
-            path.move(to: CGPoint(x: 25, y: 56)); path.addQuadCurve(to: CGPoint(x: 59, y: 56), controlPoint: CGPoint(x: 42, y: 76))
-            path.lineWidth = 7; path.lineCapStyle = .round
-            UIColor.label.setStroke(); path.stroke()
-        }
     }
 
     private var hero: some View {
@@ -123,7 +113,7 @@ struct HomeView: View {
             HStack {
                 Text("开奖记录").font(.system(size: 17, weight: .bold))
                 Spacer()
-                Button { withAnimation(.spring(duration: 0.35)) { model.sheet = .period } } label: {
+                Button { model.open(.period) } label: {
                     PillLabel(text: "最近 \(model.period) 期")
                 }.buttonStyle(PressStyle())
             }.frame(height: 48)

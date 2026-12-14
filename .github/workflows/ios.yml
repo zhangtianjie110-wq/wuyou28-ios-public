@@ -18,7 +18,7 @@ jobs:
           set -o pipefail
           xcodebuild -project Wuyou28Sim.xcodeproj -scheme Wuyou28Sim -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -60
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > build.log 2>&1 || { grep -E "error:" build.log | sort -u | head -40 | sed "s/^/::error::/"; exit 1; }
           mkdir -p build/ipa/Payload
           cp -R build/device/Build/Products/Release-iphoneos/Wuyou28Sim.app build/ipa/Payload/
           (cd build/ipa && zip -qry ../Wuyou28-sim.ipa Payload)
@@ -39,13 +39,16 @@ jobs:
           xcrun simctl status_bar "$ID" override --time 9:41 --batteryLevel 100
           xcrun simctl install "$ID" build/sim/Build/Products/Debug-iphonesimulator/Wuyou28Sim.app
           mkdir -p build/shots
-          for name in home ana period count keypad home-dark ana-dark; do
+          FAILED=0
+          for name in home ana period count keypad miss cond filter sim simtask simnew simedit calendar me favs about fb msg edit remind pwd logout login reg home-dark ana-dark; do
             xcrun simctl ui "$ID" appearance light
             case $name in *-dark) xcrun simctl ui "$ID" appearance dark;; esac
             xcrun simctl launch --terminate-running-process "$ID" com.wuyou28.sim -shot "${name%-dark}"
-            sleep 6
+            sleep 5
+            if ! xcrun simctl spawn "$ID" launchctl list | grep -q com.wuyou28.sim; then echo "::error::页面闪退：$name"; FAILED=1; fi
             xcrun simctl io "$ID" screenshot "build/shots/$name.png"
           done
+          exit $FAILED
       - uses: actions/upload-artifact@v4
         if: always()
         with:

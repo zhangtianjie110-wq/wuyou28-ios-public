@@ -5,26 +5,63 @@ struct SheetLayer: View {
     let sheet: Sheet
     var body: some View {
         ZStack {
-            Color.black.opacity(0.22).ignoresSafeArea().onTapGesture { close() }
+            Color.black.opacity(0.22).ignoresSafeArea().onTapGesture { model.close() }
             switch sheet {
             case .period:
-                CounterPanel(title: "显示期数", unit: "期", value: $model.period, done: close)
+                CounterPanel(title: "显示期数", unit: "期", value: $model.period, done: model.close)
                     .padding(.horizontal, 36).transition(.scale(scale: 0.9).combined(with: .opacity))
             case .count:
-                CounterPanel(title: "显示次数", unit: "次", value: $model.count, done: close)
+                CounterPanel(title: "显示次数", unit: "次", value: $model.count, done: model.close)
                     .padding(.horizontal, 36).transition(.scale(scale: 0.9).combined(with: .opacity))
-            case .keypad:
+            default:
                 VStack {
-                    Spacer()
-                    Keypad(draft: model.picked, current: min(model.slot, model.segment - 1), close: close)
-                        .padding(.horizontal, 8).padding(.bottom, 8)
+                    Spacer(minLength: 40)
+                    bottom.padding(.horizontal, 8).padding(.bottom, 8)
                 }
-                .ignoresSafeArea(edges: .bottom)
+                .ignoresSafeArea(.container, edges: .bottom)
                 .transition(.move(edge: .bottom))
             }
         }
     }
-    private func close() { withAnimation(.spring(duration: 0.3)) { model.sheet = nil } }
+
+    @ViewBuilder private var bottom: some View {
+        switch sheet {
+        case .keypad: Keypad(draft: model.picked, current: min(model.slot, model.segment - 1), close: model.close)
+        case .filter: FilterPanel(draft: model.filter ?? CondFilter())
+        case .edit: EditPanel(name: model.nickname)
+        case .remind: RemindPanel()
+        case .password: PasswordPanel()
+        case .logout: LogoutPanel()
+        case .simNew: SimPanel(editing: nil)
+        case .simEdit: SimPanel(editing: model.task)
+        case .calendar: CalendarPanel()
+        default: EmptyView()
+        }
+    }
+}
+
+/// 从底部弹出的面板
+struct BottomPanel<Content: View>: View {
+    @EnvironmentObject private var model: Model
+    var title: String?
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        VStack(spacing: 14) {
+            Capsule().fill(Theme.muted.opacity(0.4)).frame(width: 36, height: 5)
+            if let title {
+                HStack {
+                    Text(title).font(.system(size: 19, weight: .bold))
+                    Spacer()
+                    Button { model.close() } label: {
+                        Icon("ic-x", 17).frame(width: 32, height: 32).background(Theme.line, in: Circle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            content()
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
+        .glassEffect(.regular.tint(Theme.bg.opacity(0.75)), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+    }
 }
 
 struct CounterPanel: View {
@@ -55,7 +92,7 @@ struct CounterPanel: View {
             BigButton(title: "完成", height: 48, action: done).padding(.top, 6)
         }
         .padding(16).padding(.top, 8)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 56, style: .continuous))
+        .glassEffect(.regular.tint(Theme.bg.opacity(0.55)), in: RoundedRectangle(cornerRadius: 56, style: .continuous))
     }
 }
 
@@ -107,6 +144,6 @@ struct Keypad: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
-        .glassEffect(.regular.tint(Theme.white.opacity(0.6)), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+        .glassEffect(.regular.tint(Theme.bg.opacity(0.75)), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
     }
 }

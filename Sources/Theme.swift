@@ -99,3 +99,116 @@ struct PillLabel: View {
         .shadow(color: .black.opacity(0.10), radius: 5, y: 3)
     }
 }
+
+/// 预览版用的线条图标
+struct Icon: View {
+    let name: String
+    var size: CGFloat = 20
+    init(_ name: String, _ size: CGFloat = 20) { self.name = name; self.size = size }
+    var body: some View {
+        Image(name).resizable().scaledToFit().frame(width: size, height: size)
+    }
+}
+
+struct RoundButton: View {
+    let icon: String
+    var active = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Icon(icon, 20).foregroundStyle(active ? Color.white : Theme.ink)
+                .frame(width: 42, height: 42)
+                .background { if active { Circle().fill(Theme.blueFill) } }
+                .card(21)
+        }.buttonStyle(PressStyle())
+    }
+}
+
+/// 一级页面的大标题
+struct PageTitle: View {
+    let title: String
+    let icon: String
+    var active = false
+    let action: () -> Void
+    var body: some View {
+        HStack {
+            Text(title).font(.system(size: 28, weight: .heavy))
+            Spacer()
+            RoundButton(icon: icon, active: active, action: action)
+        }
+        .padding(.horizontal, 4).frame(height: 56)
+    }
+}
+
+/// 二级页面的返回栏
+struct BackBar<Trailing: View>: View {
+    let title: String
+    let back: () -> Void
+    @ViewBuilder var trailing: () -> Trailing
+    var body: some View {
+        ZStack {
+            Text(title).font(.system(size: 20, weight: .bold))
+            HStack {
+                RoundButton(icon: "ic-chevron-left", action: back)
+                Spacer()
+                trailing()
+            }
+        }
+        .padding(.horizontal, 16).frame(height: 60)
+    }
+}
+
+struct SegmentBar: View {
+    let items: [String]
+    let selected: Int
+    var fontSize: CGFloat = 13
+    let pick: (Int) -> Void
+    @Namespace private var space
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items.indices, id: \.self) { i in
+                let on = selected == i
+                Button {
+                    withAnimation(.spring(duration: 0.3)) { pick(i) }
+                    UISelectionFeedbackGenerator().selectionChanged()
+                } label: {
+                    Text(items[i])
+                        .font(.system(size: fontSize, weight: on ? .bold : .regular))
+                        .foregroundStyle(on ? Theme.blue : Theme.ink)
+                        .frame(maxWidth: .infinity).frame(height: 32)
+                        .background {
+                            if on {
+                                Capsule().fill(Theme.white).shadow(color: .black.opacity(0.10), radius: 4, y: 2)
+                                    .matchedGeometryEffect(id: "on", in: space)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }
+        .padding(4).card(22)
+    }
+}
+
+/// 暂无内容
+struct EmptyState: View {
+    let icon: String
+    let title: String
+    let sub: String
+    var button: String?
+    var action: () -> Void = {}
+    var body: some View {
+        VStack(spacing: 12) {
+            Icon(icon, 40).foregroundStyle(Theme.muted)
+            Text(title).font(.system(size: 19, weight: .bold)).padding(.top, 4)
+            Text(sub).font(.system(size: 13)).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            if let button {
+                Button(action: action) {
+                    Text(button).font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.blue)
+                        .padding(.horizontal, 28).frame(height: 44).card(22)
+                }.buttonStyle(PressStyle()).padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
