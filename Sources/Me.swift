@@ -32,72 +32,65 @@ struct Smile: Shape {
 
 struct MeView: View {
     @EnvironmentObject private var model: Model
+
     var body: some View {
         VStack(spacing: 0) {
             BackBar(title: "我的", back: { model.go(tab: .home) }) {
                 RoundButton(icon: "ic-pencil") { model.open(.edit) }
             }
-            ScrollView {
-                VStack(spacing: 12) {
-                    VStack(spacing: 4) {
-                        Avatar(size: 112).padding(.bottom, 12)
-                        Text(model.nickname).font(.system(size: 28, weight: .bold))
-                        Text("ID 10028").font(.system(size: 13)).foregroundStyle(Theme.muted)
+            GeometryReader { geo in
+                let small = geo.size.height < 600          // 小屏手机卡片和头像缩一点
+                let cell: CGFloat = small ? 128 : 164
+                VStack(spacing: 14) {
+                    VStack(spacing: 14) {
+                        Avatar(size: small ? 104 : 132)
+                        Text(model.nickname).font(.system(size: 36, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 34).card(36)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
                     .onTapGesture { model.open(.edit) }
-                    HStack(spacing: 10) {
-                        shortcut("ic-star", "我的收藏", "\(model.starred.count) 个组合") { model.go(.favs) }
-                        shortcut("ic-alarm-clock", "提醒设置", model.remindHit ? "已开启" : "未开启") { model.open(.remind) }
+                    HStack(spacing: 14) {
+                        tile("ic-user", "账号", "10028", height: cell)
+                        tile("ic-tag", "昵称", model.nickname, height: cell) { model.open(.edit) }
                     }
-                    VStack(spacing: 0) {
-                        row("ic-shield-check", "账号与安全", "ID 10028") { model.open(.password) }
-                        Divider().padding(.leading, 62)
-                        row("ic-moon", "深色模式", ["auto": "跟随系统", "light": "关", "dark": "开"][model.theme] ?? "") {
+                    HStack(spacing: 14) {
+                        tile("ic-bell", "后台通知", model.remindHit ? "已开启" : "未开启", on: model.remindHit, height: cell) {
+                            model.remindHit.toggle()
+                            model.show(model.remindHit ? "演示：已开启后台通知" : "已关闭后台通知")
+                        }
+                        tile("ic-moon", "深色模式", ["auto": "跟随系统", "light": "关", "dark": "开"][model.theme] ?? "",
+                             on: model.theme == "dark", height: cell) {
                             model.theme = ["auto": "dark", "dark": "light", "light": "auto"][model.theme] ?? "auto"
                         }
-                        Divider().padding(.leading, 62)
-                        row("ic-message-square-text", "意见反馈", "") { model.go(.feedback) }
-                        Divider().padding(.leading, 62)
-                        row("ic-info", "关于无忧28", "") { model.go(.about) }
                     }
-                    .padding(.vertical, 4).card(30)
                     Button { model.open(.logout) } label: {
-                        Text("退出登录").font(.system(size: 15, weight: .bold)).foregroundStyle(Color(0xe5362c, 0xff6b62))
-                            .frame(maxWidth: .infinity).frame(height: 52).card(26)
+                        Text("退出登录").font(.system(size: 16, weight: .bold)).foregroundStyle(Color(0xe5362c, 0xff6b62))
+                            .frame(maxWidth: .infinity).frame(height: 56).card(28)
                     }.buttonStyle(PressStyle())
                 }
-                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
+                .padding(.horizontal, 16).padding(.bottom, 24)
             }
-            .scrollIndicators(.hidden)
         }
     }
 
-    private func shortcut(_ icon: String, _ title: String, _ sub: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Icon(icon, 22).frame(width: 46, height: 46).background(Theme.white, in: Circle())
+    private func tile(_ icon: String, _ title: String, _ value: String, on: Bool = false, height: CGFloat,
+                      action: (() -> Void)? = nil) -> some View {
+        Button {
+            guard let action else { return }
+            UISelectionFeedbackGenerator().selectionChanged()
+            action()
+        } label: {
+            VStack(spacing: 8) {
+                Icon(icon, 28).foregroundStyle(on ? Color.white : Theme.ink)
+                    .frame(width: 64, height: 64)
+                    .background { if on { Circle().fill(Theme.blueFill) } else { Circle().fill(Theme.white) } }
                     .shadow(color: .black.opacity(0.1), radius: 6, y: 4)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 15, weight: .bold))
-                    Text(sub).font(.system(size: 11.5)).foregroundStyle(Theme.muted)
-                }
+                Text(title).font(.system(size: 16, weight: .bold))
+                Text(value).font(.system(size: 13)).foregroundStyle(Theme.muted).lineLimit(1)
             }
-            .frame(maxWidth: .infinity).frame(height: 90).card(30)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity).frame(height: height).card(44)
         }.buttonStyle(PressStyle())
-    }
-
-    private func row(_ icon: String, _ title: String, _ value: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Icon(icon, 17).frame(width: 36, height: 36).background(Theme.white, in: Circle())
-                Text(title).font(.system(size: 14.5, weight: .bold))
-                Spacer()
-                Text(value).font(.system(size: 13)).foregroundStyle(Theme.muted)
-                Icon("ic-chevron-right", 16).foregroundStyle(Theme.muted)
-            }
-            .padding(.horizontal, 14).frame(height: 48).contentShape(Rectangle())
-        }.buttonStyle(.plain)
     }
 }
 

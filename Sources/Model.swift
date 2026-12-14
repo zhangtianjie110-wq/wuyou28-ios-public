@@ -378,7 +378,7 @@ final class Model: ObservableObject {
     func toggleStar(_ nums: [Int]? = nil) {
         let key = joinKey(nums ?? picked)
         if let i = starred.firstIndex(of: key) { starred.remove(at: i); show("已取消收藏") }
-        else { starred.append(key); show(remindHit ? "已收藏组合 \(key)" : "已收藏，到「提醒设置」开启通知") }
+        else { starred.append(key); show("已收藏组合 \(key)") }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
