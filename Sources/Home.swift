@@ -10,7 +10,7 @@ struct HomeView: View {
                     hero
                     records
                 }
-                .padding(.horizontal, 16).padding(.bottom, 90)
+                .padding(.horizontal, 16).padding(.bottom, 16)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
