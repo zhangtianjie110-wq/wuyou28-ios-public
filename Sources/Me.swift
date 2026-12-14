@@ -161,12 +161,9 @@ struct FavoritesView: View {
         }
         .padding(20).card(32)
         .contentShape(Rectangle())
-        .onTapGesture {
-            for (i, n) in nums.enumerated() { model.numbers[i] = n }
-            model.segment = nums.count
-            model.slot = nums.count - 1
-            model.go(tab: .analysis)
-        }
+        .onTapGesture { model.analyse(nums) }
+        .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 32, style: .continuous))
+        .comboMenu(nums, model: model)
     }
 
     private func stat(_ title: String, _ value: Int) -> some View {

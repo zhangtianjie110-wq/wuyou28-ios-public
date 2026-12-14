@@ -2,29 +2,46 @@ import SwiftUI
 
 struct SheetLayer: View {
     @EnvironmentObject private var model: Model
-    let sheet: Sheet
-    var body: some View {
-        ZStack {
-            Color.black.opacity(0.22).ignoresSafeArea().onTapGesture { model.close() }
-            switch sheet {
-            case .period:
-                CounterPanel(title: "显示期数", unit: "期", options: [10, 20, 50, 100], slots: 5, value: $model.period, done: model.close)
-                    .padding(.horizontal, 36).transition(.scale(scale: 0.9).combined(with: .opacity))
-            case .count:
-                CounterPanel(title: "显示次数", unit: "次", options: [100, 200, 500, 1000, 0], slots: 5, value: $model.count, done: model.close)
-                    .padding(.horizontal, 36).transition(.scale(scale: 0.9).combined(with: .opacity))
-            default:
-                VStack {
-                    Spacer(minLength: 40)
-                    bottom.padding(.horizontal, 8).padding(.bottom, 8)
-                }
-                .ignoresSafeArea(.container, edges: .bottom)
-                .transition(.move(edge: .bottom))
-            }
-        }
+    @State private var middle = CGPoint(x: 195, y: 420)    // 屏幕中心
+
+    /// 从按钮位置放大弹出，关闭时缩回去
+    private var pop: AnyTransition {
+        let from = model.popFrom ?? middle
+        return .scale(scale: 0.15)
+            .combined(with: .offset(x: from.x - middle.x, y: from.y - middle.y))
+            .combined(with: .opacity)
     }
 
-    @ViewBuilder private var bottom: some View {
+    var body: some View {
+        ZStack {
+            Color.clear.allowsHitTesting(false)
+            if let sheet = model.sheet {
+                Color.black.opacity(0.22).ignoresSafeArea().onTapGesture { model.close() }
+                    .transition(.opacity).zIndex(1)
+                switch sheet {
+                case .period:
+                    CounterPanel(title: "显示期数", unit: "期", options: [10, 20, 50, 100], slots: 5, value: $model.period, done: model.close)
+                        .padding(.horizontal, 36).transition(pop).zIndex(2)
+                case .count:
+                    CounterPanel(title: "显示次数", unit: "次", options: [100, 200, 500, 1000, 0], slots: 5, value: $model.count, done: model.close)
+                        .padding(.horizontal, 36).transition(pop).zIndex(2)
+                default:
+                    VStack {
+                        Spacer(minLength: 40)
+                        bottom(sheet).padding(.horizontal, 8).padding(.bottom, 8)
+                    }
+                    .ignoresSafeArea(.container, edges: .bottom)
+                    .transition(.move(edge: .bottom)).zIndex(2)
+                }
+            }
+        }
+        .onGeometryChange(for: CGPoint.self, of: {
+            let f = $0.frame(in: .global)
+            return CGPoint(x: f.midX, y: f.midY)
+        }, action: { middle = $0 })
+    }
+
+    @ViewBuilder private func bottom(_ sheet: Sheet) -> some View {
         switch sheet {
         case .keypad: Keypad(draft: model.picked, current: min(model.slot, model.segment - 1), close: model.close)
         case .filter: FilterPanel(draft: model.filter ?? CondFilter())      // 打开时恢复上次确认的设置

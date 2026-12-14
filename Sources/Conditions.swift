@@ -75,13 +75,6 @@ extension Model {
     func conditionCount(_ draft: CondFilter) -> Int {
         searchPool().map(condition).filter { matches($0, draft) }.count
     }
-
-    func openAnalysis(_ c: Condition) {
-        numbers = c.nums.count == 2 ? [c.nums[0], c.nums[1], numbers[2]] : c.nums
-        segment = c.nums.count
-        slot = c.nums.count - 1
-        go(tab: .analysis)
-    }
 }
 
 struct ConditionsView: View {
@@ -119,7 +112,7 @@ struct ConditionsView: View {
                 HeroNumber(title: i == 0 ? "最冷条件" : "第 \(i + 1) 冷", label: c.id, value: c.current,
                            pills: [("倍数", c.multipleText), ("平均", "\(c.average)")])
             }, tapCentered: { i in
-                model.openAnalysis(list[min(i, list.count - 1)])
+                model.analyse(list[min(i, list.count - 1)].nums)
             })
             .id(model.condHomeKind)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 10) {
@@ -127,6 +120,7 @@ struct ConditionsView: View {
                     NumberCell(label: c.id, value: 0, hot: c.multiple > 1, selected: c.id == selected, size: 38,
                                text: c.multipleText, tint: Theme.blue)
                         .onTapGesture { model.condHomeSel = c.id }
+                        .comboMenu(c.nums, model: model)
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 14)
@@ -234,7 +228,8 @@ struct AllConditionsView: View {
                             }
                             .frame(maxWidth: .infinity).frame(height: 74)
                             .contentShape(Rectangle())
-                            .onTapGesture { typing = false; model.openAnalysis(c) }
+                            .onTapGesture { typing = false; model.analyse(c.nums) }
+                            .comboMenu(c.nums, model: model)
                         }
                     }
                     .padding(.horizontal, 8).padding(.vertical, 6)

@@ -28,7 +28,7 @@ struct RootView: View {
                 case .messages: MessagesView().swipeBack { model.go(tab: .home) }.transition(.move(edge: .trailing))
                 }
             }
-            if let sheet = model.sheet { SheetLayer(sheet: sheet) }
+            SheetLayer()
             if let message = model.toast {
                 Text(message).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                     .padding(.horizontal, 18).padding(.vertical, 11)
@@ -43,6 +43,7 @@ struct RootView: View {
     /// 系统自带的液态玻璃底栏：按住可左右拖动切换
     private var tabs: some View {
         TabView(selection: Binding(get: { model.tab }, set: {
+            if $0 != model.tab { UISelectionFeedbackGenerator().selectionChanged() }
             if $0 == .cond && model.tab == .cond { model.condAll = false }   // 再点一次回到条件首页
             model.tab = $0; model.sheet = nil
         })) {

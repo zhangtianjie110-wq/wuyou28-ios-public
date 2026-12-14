@@ -29,18 +29,19 @@ struct MissView: View {
                            pills: [("平均", "\(x.average)"), ("最大遗漏", "\(x.maximum)")])
             }, tapCentered: { i in
                 let x = top[min(i, top.count - 1)]
-                if tail { model.show("尾数暂不支持分析") } else { analyse(x.id) }
+                if tail { model.show("尾数暂不支持分析") } else { model.analyse([x.id]) }
             })
             .id(model.missTab)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: tail ? 5 : 7), spacing: tail ? 24 : 10) {
                 ForEach(items) { x in
-                    NumberCell(label: "\(x.id)", value: x.current, hot: x.current > x.average, selected: x.id == selected,
-                               size: tail ? 52 : 34)
+                    let cell = NumberCell(label: "\(x.id)", value: x.current, hot: x.current > x.average, selected: x.id == selected,
+                                          size: tail ? 52 : 34)
                         .onTapGesture {
                             if let k = top.firstIndex(where: { $0.id == x.id }) { shown = k; model.missSel = x.id }
-                            else if !tail { analyse(x.id) }
+                            else if !tail { model.analyse([x.id]) }
                             else { model.missSel = x.id }
                         }
+                    if tail { cell } else { cell.comboMenu([x.id], model: model) }     // 尾数暂无长按菜单
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, tail ? 40 : 14)
@@ -56,11 +57,4 @@ struct MissView: View {
     }
 
     private func ratio(_ x: MissItem) -> Double { Double(x.current) / Double(x.average) }
-
-    private func analyse(_ sum: Int) {
-        model.numbers[0] = sum
-        model.segment = 1
-        model.slot = 0
-        model.go(tab: .analysis)
-    }
 }

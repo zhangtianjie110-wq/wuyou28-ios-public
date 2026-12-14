@@ -123,6 +123,7 @@ final class Model: ObservableObject {
     @Published var period: Int = load("period", 20) { didSet { save("period", period) } }
     @Published var count: Int = load("count", 100) { didSet { save("count", count) } }   // 0 = 全部
 
+    var popFrom: CGPoint?                   // 次数/期数弹窗从哪个按钮弹出来
     @Published var segment = 3
     @Published var numbers = [7, 7, 7]
     @Published var slot = 2
@@ -355,9 +356,27 @@ final class Model: ObservableObject {
         return tail ? tails : sums
     }
 
+    // MARK: 跳转
+
+    /// 带着这组号码去分析页
+    func analyse(_ nums: [Int]) {
+        for (i, n) in nums.enumerated() { numbers[i] = n }
+        segment = nums.count
+        slot = nums.count - 1
+        go(tab: .analysis)
+    }
+
+    /// 带着这组号码去模拟页并打开「开始模拟」
+    func simulate(_ nums: [Int]) {
+        newNumbers = nums
+        go(tab: .sim)
+        open(.simNew)
+    }
+
     // MARK: 收藏
 
-    func toggleStar() {
+    func toggleStar(_ nums: [Int]? = nil) {
+        let key = joinKey(nums ?? picked)
         if let i = starred.firstIndex(of: key) { starred.remove(at: i); show("已取消收藏") }
         else { starred.append(key); show(remindHit ? "已收藏组合 \(key)" : "已收藏，到「提醒设置」开启通知") }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
