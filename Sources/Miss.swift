@@ -7,8 +7,8 @@ struct MissView: View {
 
     var body: some View {
         let items = model.missItems()
-        // 大卡片只放遗漏倍数最高的前 6 个；下面的号码固定按数字顺序
-        let top = Array(items.sorted { ratio($0) > ratio($1) }.prefix(6))
+        // 28 个号码都有大卡片，遗漏倍数高的排前面；下面的号码固定按数字顺序，点哪个球卡片就滑到哪个
+        let top = items.sorted { ratio($0) > ratio($1) }
         let selected = model.missSel ?? top[0].id
         VStack(spacing: 16) {
             PageTitle(title: "遗漏")
@@ -28,7 +28,6 @@ struct MissView: View {
                     NumberCell(label: "\(x.id)", value: x.current, hot: x.current > x.average, selected: x.id == selected, size: 34)
                         .onTapGesture {
                             if let k = top.firstIndex(where: { $0.id == x.id }) { shown = k; model.missSel = x.id }
-                            else { model.analyse([x.id]) }
                         }
                         .comboMenu([x.id], model: model)
                 }
