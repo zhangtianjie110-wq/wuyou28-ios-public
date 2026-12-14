@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeView: View {
     @EnvironmentObject private var model: Model
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
         VStack(spacing: 12) {
             header
@@ -17,14 +18,22 @@ struct HomeView: View {
             .zIndex(-1)
             .mask { Rectangle().padding(.top, -10).ignoresSafeArea() }
         }
+        .task { await model.askNotification() }
     }
 
     private var header: some View {
         HStack {
-            Button { model.go(.me) } label: {
-                Avatar(size: 42)
-                    .shadow(color: .black.opacity(0.14), radius: 7, y: 6)
-            }.buttonStyle(PressStyle())
+            // 白天 / 黑夜切换
+            Button {
+                UISelectionFeedbackGenerator().selectionChanged()
+                model.theme = scheme == .dark ? "light" : "dark"
+            } label: {
+                Icon(scheme == .dark ? "ic-moon" : "ic-sun", 20)
+                    .frame(width: 42, height: 42)
+                    .card(21)
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(scheme == .dark ? "切换到白天" : "切换到黑夜")
             Spacer()
             Text("无忧28").font(.system(size: 20, weight: .bold))
             Spacer()

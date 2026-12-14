@@ -1,5 +1,6 @@
 import SwiftUI
 import CryptoKit
+import UserNotifications
 
 /// 可复现的随机数：同一组号码每次算出来一样
 struct Seeded: RandomNumberGenerator {
@@ -177,6 +178,20 @@ final class Model: ObservableObject {
         frozen = applyShot()
         #endif
         if !frozen { start() }
+    }
+
+    // MARK: 通知
+
+    /// 第一次进首页时用系统自带的框问通知权限（iOS 只会弹这一次）
+    func askNotification() async {
+        #if DEBUG
+        // 打包截图时不弹，只有 notify 这一张例外
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-shot") && !args.contains("notify") { return }
+        #endif
+        let center = UNUserNotificationCenter.current()
+        guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        if (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true { remindHit = true }
     }
 
     // MARK: 开奖
