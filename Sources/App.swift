@@ -42,7 +42,10 @@ struct RootView: View {
 
     /// 系统自带的液态玻璃底栏：按住可左右拖动切换
     private var tabs: some View {
-        TabView(selection: Binding(get: { model.tab }, set: { model.tab = $0; model.sheet = nil })) {
+        TabView(selection: Binding(get: { model.tab }, set: {
+            if $0 == .cond && model.tab == .cond { model.condFirst = nil }   // 再点一次回到条件首页
+            model.tab = $0; model.sheet = nil
+        })) {
             ForEach(Tab.allCases, id: \.self) { tab in
                 ZStack {
                     Theme.bg.ignoresSafeArea()

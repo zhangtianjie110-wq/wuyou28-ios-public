@@ -6,19 +6,20 @@ struct Carousel<Card: View>: View {
     @Binding var index: Int
     @ViewBuilder var card: (Int) -> Card
     var tapCentered: ((Int) -> Void)?
+    var flat = false                        // true：两边不露出别的卡片
     @State private var position: Int?
 
     var body: some View {
         VStack(spacing: 8) {
             GeometryReader { geo in
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: 12) {
+                    LazyHStack(spacing: flat ? 32 : 12) {
                         ForEach(0..<count, id: \.self) { i in
                             card(i)
-                                .frame(width: max(0, geo.size.width - 92), height: max(0, geo.size.height - 12))
+                                .frame(width: max(0, geo.size.width - (flat ? 32 : 92)), height: max(0, geo.size.height - 12))
                                 .card(40)
                                 .scrollTransition(axis: .horizontal) { content, phase in
-                                    content.scaleEffect(1 - 0.16 * abs(phase.value)).opacity(1 - 0.5 * abs(phase.value))
+                                    content.scaleEffect(flat ? 1 : 1 - 0.16 * abs(phase.value)).opacity(flat ? 1 : 1 - 0.5 * abs(phase.value))
                                 }
                                 .onTapGesture {
                                     if i == index { tapCentered?(i) }
@@ -30,7 +31,7 @@ struct Carousel<Card: View>: View {
                     .scrollTargetLayout()
                     .frame(height: geo.size.height)
                 }
-                .contentMargins(.horizontal, 46, for: .scrollContent)
+                .contentMargins(.horizontal, flat ? 16 : 46, for: .scrollContent)
                 .scrollTargetBehavior(.viewAligned)
                 .scrollPosition(id: $position, anchor: .center)
                 .scrollIndicators(.hidden)
@@ -108,10 +109,11 @@ struct NumberCell: View {
     let hot: Bool
     let selected: Bool
     var size: CGFloat = 34
+    var text: String? = nil                 // 数字太长时用简写
     var body: some View {
         VStack(spacing: 4) {
-            Ball(text: label, size: size, hot: hot, font: label.count > 2 ? 13 : size > 40 ? 18 : 14)
-            Text("\(value)").font(.system(size: size > 40 ? 15 : 12, weight: .bold)).monospacedDigit()
+            Ball(text: label, size: size, hot: hot, font: label.count > 4 ? 11 : label.count > 2 ? 13 : size > 40 ? 18 : 14)
+            Text(text ?? "\(value)").font(.system(size: size > 40 ? 15 : 12, weight: .bold)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .foregroundStyle(selected ? Color.white : hot ? Theme.blue : Theme.ink)
                 .padding(.horizontal, selected ? 8 : 0).padding(.vertical, selected ? 1 : 0)

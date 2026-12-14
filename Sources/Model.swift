@@ -124,6 +124,9 @@ final class Model: ObservableObject {
     @Published var condTab = 0
     @Published var condCode = "0315"
     @Published var filter: CondFilter?
+    @Published var condGroup: Int?          // 条件页当前选中的首号
+    @Published var condFirst: Int?          // 不为空时显示该首号的子页面
+    var condCache: (key: String, groups: [CondGroup])?
 
     @Published var tasks: [SimTask] = load("tasks", []) { didSet { save("tasks", tasks) } }
     @Published var ledger: [String: Double] = load("ledger", [:]) { didSet { save("ledger", ledger) } }
@@ -434,6 +437,10 @@ final class Model: ObservableObject {
                                    "ana": .analysis, "count": .analysis, "keypad": .analysis, "sim": .sim,
                                    "simtask": .sim, "simnew": .sim, "simedit": .sim, "calendar": .sim]
         if let t = tabs[name] { tab = t }
+        if name == "cond3" { tab = .cond; condTab = 1 }
+        if name == "condsub" { tab = .cond; condFirst = 3 }
+        if name == "cond3sub" { tab = .cond; condTab = 1; condFirst = 3 }
+        if name == "condfav" { tab = .cond; condTab = 2 }
         let screens: [String: Screen] = ["me": .me, "favs": .favs, "about": .about, "fb": .feedback, "msg": .messages,
                                          "edit": .me, "remind": .me, "pwd": .me, "logout": .me]
         if let s = screens[name] { screen = s }
