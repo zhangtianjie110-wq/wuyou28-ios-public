@@ -116,9 +116,18 @@ struct Keypad: View {
     @State var draft: [Int]
     @State var current: Int
     let close: () -> Void
+    @State private var pull: CGFloat = 0
     var body: some View {
         VStack(spacing: 14) {
+            // 按住小横条往下拖可以关闭（不保存改动）
             Capsule().fill(Theme.muted.opacity(0.4)).frame(width: 36, height: 5)
+                .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
+                .gesture(DragGesture(coordinateSpace: .global)
+                    .onChanged { pull = max(0, $0.translation.height) }
+                    .onEnded { v in
+                        if v.translation.height > 90 { close() }
+                        else { withAnimation(.spring(duration: 0.25)) { pull = 0 } }
+                    })
             HStack {
                 Text("选择号码").font(.system(size: 19, weight: .bold))
                 Spacer()
@@ -160,5 +169,6 @@ struct Keypad: View {
         }
         .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 24)
         .glassEffect(.regular.tint(Theme.bg.opacity(0.75)), in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+        .offset(y: pull)
     }
 }
