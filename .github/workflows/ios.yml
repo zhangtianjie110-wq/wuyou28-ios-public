@@ -40,7 +40,7 @@ jobs:
           xcrun simctl install "$ID" build/sim/Build/Products/Debug-iphonesimulator/Wuyou28Sim.app
           mkdir -p build/shots
           FAILED=0
-          for name in splash home ana period count keypad miss cond cond3 condfav condempty condall condsearch filter sim simtask simnew simedit calendar msg login reg home-dark ana-dark offline loading late maint maint-dark lock notify; do
+          for name in splash home ana period count keypad miss cond cond3 condfav condempty condfirst condsearch filter sim simtask simnew simedit calendar msg login reg home-dark ana-dark offline loading late maint maint-dark lock notify; do
             xcrun simctl ui "$ID" appearance light
             case $name in *-dark) xcrun simctl ui "$ID" appearance dark;; esac
             xcrun simctl launch --terminate-running-process "$ID" com.wuyou28.sim -shot "${name%-dark}"

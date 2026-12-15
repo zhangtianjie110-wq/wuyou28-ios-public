@@ -42,138 +42,80 @@ extension Model {
 
     private func cached(_ key: String, _ build: () -> [Condition]) -> [Condition] {
         if let list = condCache[key] { return list }
-        if condCache.count > 8 { condCache = [:] }
+        if condCache.count > 6 { condCache = [:] }
         let list = build()
         condCache[key] = list
         return list
     }
 
-    /// 条件页主页面：倍数最高的 16 个；「收藏」里是全部收藏
-    func homeConditions() -> [Condition] {
-        // 全部条件里长按收藏的、分析页点星标的，都在这里
-        if condHomeKind == 3 {
-            return starred.map(parseKey).filter { !$0.isEmpty }.map(condition).sorted { $0.multiple > $1.multiple }
+    /// 当前分类、首号、搜索下的条件（还没筛选、没排序）。kind 3 = 收藏
+    private func pool() -> [Condition] {
+        let digits = condQuery.filter(\.isNumber)
+        if !condQuery.isEmpty && digits.isEmpty { return [] }
+        let first = condQuery.isEmpty ? condFirst : nil      // 有搜索时跨全部首号找
+        if condKind == 3 {
+            // 长按收藏的、分析页点星标的，都在这里
+            let list = starred.map(parseKey).filter { !$0.isEmpty && (first == nil || $0[0] == first) }.map(condition)
+            return digits.isEmpty ? list : list.filter { $0.id.contains(digits) }
         }
-        return cached("home-\(draws.first?.issue ?? 0)-\(condHomeKind)") {
-            Array(condNumbers(kind: condHomeKind, first: nil).map(condition).sorted { $0.multiple > $1.multiple }.prefix(16))
+        return cached("pool-\(draws.first?.issue ?? 0)-\(condKind)-\(first ?? -1)-\(digits)") {
+            let list = condNumbers(kind: condKind, first: first).map(condition)
+            return digits.isEmpty ? list : list.filter { $0.id.contains(digits) }
         }
     }
 
-    /// 子页面的候选：没有搜索时只看选中的首号，有搜索时跨全部首号找
-    private func searchPool() -> [[Int]] {
-        let pool = condNumbers(kind: condKind, first: condQuery.isEmpty ? condFirst : nil)
-        if condQuery.isEmpty { return pool }
-        let digits = condQuery.filter(\.isNumber)
-        if digits.isEmpty { return [] }
-        return pool.filter { $0.map { twoDigits[$0] }.joined().contains(digits) }
+    /// 页面内容变了没有（网格靠它决定要不要重画）
+    var condListKey: String {
+        let f = filter.map { "\($0.curLo),\($0.curHi ?? -1),\($0.lastLo),\($0.lastHi ?? -1),\($0.oddLo),\($0.oddHi ?? -1),\($0.shareK),\($0.shareP ?? -1)" } ?? ""
+        return "\(draws.first?.issue ?? 0)-\(condKind)-\(condFirst ?? -1)-\(condQuery)-\(condDir)-\(f)-\(starred.joined(separator: ","))"
     }
 
     func allConditions() -> [Condition] {
-        let f = filter.map { "\($0.curLo),\($0.curHi ?? -1),\($0.lastLo),\($0.lastHi ?? -1),\($0.oddLo),\($0.oddHi ?? -1),\($0.shareK),\($0.shareP ?? -1)" } ?? ""
-        return cached("all-\(draws.first?.issue ?? 0)-\(condKind)-\(condFirst)-\(condQuery)-\(condDir)-\(f)") {
-            let list = searchPool().map(condition).filter { matches($0, filter) }
+        cached("all-" + condListKey) {
+            let list = pool().filter { matches($0, filter) }
             return list.sorted { condDir < 0 ? $0.multiple > $1.multiple : $0.multiple < $1.multiple }
         }
     }
 
     func conditionCount(_ draft: CondFilter) -> Int {
-        searchPool().map(condition).filter { matches($0, draft) }.count
+        pool().filter { matches($0, draft) }.count
     }
 }
 
+/// 条件页（只有一页）：搜索、全部/二串/三串/收藏、首号、四列网格；点号码进分析页
 struct ConditionsView: View {
     @EnvironmentObject private var model: Model
     let bottomSpace: CGFloat
+    @FocusState private var typing: Bool
 
     var body: some View {
-        Group {
-            if model.condAll {
-                AllConditionsView().swipeBack { model.condAll = false }
+        VStack(spacing: 10) {
+            header
+            if model.condKind == 3 && model.starred.isEmpty {
+                kinds
+                EmptyState(icon: "ic-star", title: "还没有收藏组合", sub: "在分析页点星标收藏的组合\n会出现在这里", button: "去分析页") { model.go(tab: .analysis) }
             } else {
-                home
+                search
+                kinds
+                firstPicker
+                CondGrid(key: model.condListKey, place: "\(model.condKind)-\(model.condFirst ?? -1)-\(model.condDir)-\(model.condQuery)", list: model.allConditions(), model: model) { c in
+                    typing = false
+                    model.analyse(c.nums)
+                }
+                .equatable()
             }
         }
         .padding(.bottom, bottomSpace)
     }
 
-    /// 上面大卡片和下面 16 个条件一一对应；点大卡片进分析页
-    private var home: some View {
-        let list = model.homeConditions()
-        let selected = list.first { $0.id == model.condHomeSel }?.id ?? list.first?.id
-        return VStack(spacing: 10) {
-            PageTitle(title: "条件", icon: "ic-layout-grid", action: { withAnimation(.easeInOut(duration: 0.25)) { model.condAll = true } })
-                .padding(.horizontal, 16)
-            SegmentBar(items: ["全部", "二串", "三串", "收藏"], selected: model.condHomeKind) {
-                model.condHomeKind = $0
-                model.condHomeSel = nil
-            }
+    private var kinds: some View {
+        SegmentBar(items: ["全部", "二串", "三串", "收藏"], selected: model.condKind) { model.condKind = $0 }
             .padding(.horizontal, 16)
-            if list.isEmpty {
-                EmptyState(icon: "ic-star", title: "还没有收藏组合", sub: "在分析页点星标收藏的组合\n会出现在这里", button: "去分析页") { model.go(tab: .analysis) }
-            } else {
-                Carousel(count: list.count, index: Binding(
-                    get: { list.firstIndex { $0.id == model.condHomeSel } ?? 0 },
-                    set: { if $0 < list.count { model.condHomeSel = list[$0].id } }
-                ), card: { i in
-                    let c = list[min(i, list.count - 1)]
-                    HeroNumber(title: i == 0 ? "最冷条件" : "第 \(i + 1) 冷", label: c.id, value: c.current,
-                               pills: [("倍数", c.multipleText), ("平均", "\(c.average)")])
-                }, tapCentered: { i in
-                    model.analyse(list[min(i, list.count - 1)].nums)
-                })
-                .id("\(model.condHomeKind)-\(list.count)")
-                Group {
-                    if model.condHomeKind == 3 {
-                        // 收藏可能不止 16 个：高度和 16 格一样，里面上下滑
-                        homeGrid(Array(repeating: list[0], count: 16), selected: nil).hidden()
-                            .overlay(alignment: .top) {
-                                ScrollView { homeGrid(list, selected: selected) }.scrollIndicators(.hidden)
-                            }
-                    } else {
-                        homeGrid(list, selected: selected)
-                    }
-                }
-                .padding(.horizontal, 8).padding(.vertical, 14)
-                .card(30)
-                .padding(.horizontal, 16)
-            }
-        }
-        .onAppear { if model.condHomeSel == nil { model.condHomeSel = list.first?.id } }
-    }
-
-    private func homeGrid(_ list: [Condition], selected: String?) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 10) {
-            ForEach(Array(list.enumerated()), id: \.offset) { _, c in
-                NumberCell(label: c.id, value: 0, hot: c.multiple > 1, selected: c.id == selected, size: 38,
-                           text: c.multipleText, tint: Theme.blue)
-                    .onTapGesture { model.condHomeSel = c.id }
-                    .comboMenu(c.nums, model: model)
-            }
-        }
-    }
-}
-
-/// 子页面「全部条件」：搜索、首号快选、四列网格
-struct AllConditionsView: View {
-    @EnvironmentObject private var model: Model
-    @FocusState private var typing: Bool
-
-    var body: some View {
-        let list = model.allConditions()
-        VStack(spacing: 10) {
-            header
-            search
-            SegmentBar(items: ["全部", "二串", "三串"], selected: model.condKind) { model.condKind = $0 }
-                .padding(.horizontal, 16)
-            firstPicker
-            grid(list)
-        }
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            RoundButton(icon: "ic-chevron-left") { withAnimation(.easeInOut(duration: 0.25)) { model.condAll = false } }
-            Text("全部条件").font(.system(size: 28, weight: .heavy)).lineLimit(1)
+        HStack(spacing: 10) {
+            Text("条件").font(.system(size: 28, weight: .heavy))
             Spacer(minLength: 0)
             RoundButton(icon: "ic-sliders-horizontal", active: model.filter?.isOn == true) { typing = false; model.open(.filter) }
             RoundButton(icon: "ic-arrow-down-up", flip: model.condDir > 0) {
@@ -182,7 +124,7 @@ struct AllConditionsView: View {
             }
         }
         .frame(height: 56)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 20)
     }
 
     private var search: some View {
@@ -205,6 +147,7 @@ struct AllConditionsView: View {
         .padding(.horizontal, 16)
     }
 
+    /// 首号左右滑；点一下只看这个首号，再点一下看全部
     private var firstPicker: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
@@ -213,7 +156,7 @@ struct AllConditionsView: View {
                         Ball(text: twoDigits[i], size: 38, hot: i == model.condFirst, font: 13)
                             .id(i)
                             .onTapGesture {
-                                model.condFirst = i
+                                model.condFirst = model.condFirst == i ? nil : i
                                 UISelectionFeedbackGenerator().selectionChanged()
                             }
                     }
@@ -228,11 +171,22 @@ struct AllConditionsView: View {
             })
             .opacity(model.condQuery.isEmpty ? 1 : 0.35)
             .padding(.vertical, -8)
-            .onAppear { proxy.scrollTo(model.condFirst, anchor: .center) }
+            .onAppear { if let first = model.condFirst { proxy.scrollTo(first, anchor: .center) } }
         }
     }
+}
 
-    private func grid(_ list: [Condition]) -> some View {
+/// 四列网格。条件很多，单独成一个视图：倒计时每秒跳动时不用跟着重算
+private struct CondGrid: View, Equatable {
+    let key: String
+    let place: String           // 换了分类、首号、排序、搜索才回到顶部（收藏不回）
+    let list: [Condition]
+    let model: Model
+    let pick: (Condition) -> Void
+
+    nonisolated static func == (a: CondGrid, b: CondGrid) -> Bool { a.key == b.key }
+
+    var body: some View {
         Group {
             if list.isEmpty {
                 Text("没有符合的条件").font(.system(size: 14)).foregroundStyle(Theme.muted)
@@ -250,7 +204,7 @@ struct AllConditionsView: View {
                             }
                             .frame(maxWidth: .infinity).frame(height: 74)
                             .contentShape(Rectangle())
-                            .onTapGesture { typing = false; model.analyse(c.nums) }
+                            .onTapGesture { pick(c) }
                             .comboMenu(c.nums, model: model)
                         }
                     }
@@ -258,7 +212,7 @@ struct AllConditionsView: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollDismissesKeyboard(.immediately)
-                .id("\(model.condKind)-\(model.condFirst)-\(model.condDir)-\(model.condQuery)")
+                .id(place)
             }
         }
         .frame(minHeight: 120)

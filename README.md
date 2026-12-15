@@ -8,7 +8,7 @@
 
 - 界面以网页预览版 `无忧28预览版` 为准，手机版是照它用 SwiftUI 写的。不要自己增加页面、按钮和文字。
 - 长按菜单：`Sources/Menus.swift`（号码、条件、收藏卡片）。
-- 条件页和全部条件：`Sources/Conditions.swift`；筛选面板：`Sources/Filter.swift`；分析图：`Sources/Chart.swift`。
+- 条件页（一个页面）：`Sources/Conditions.swift`；筛选面板：`Sources/Filter.swift`；分析图：`Sources/Chart.swift`。
 - 启动动画：`Sources/Splash.swift`。
 - 生成工程：装好 XcodeGen 后在本目录运行 `xcodegen`，需要 Xcode 26（iOS 26）。
 - `.github/workflows/ios.yml` 会在云端编译，并把每个页面打开一遍检查有没有闪退。
